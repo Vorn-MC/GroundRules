@@ -40,7 +40,7 @@ Build every module before a release:
   :forge-26.2:buildAndCollect :forge-26.3:buildAndCollect :forge-26.4:buildAndCollect
 ```
 
-There is no CI workflow yet, so run the matching tests locally.
+CI builds every Fabric and Forge module and runs the metadata lint. Run the matching tests locally before pushing.
 
 ## Rules
 

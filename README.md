@@ -1,7 +1,17 @@
 # Ground Rules
 
+[![Build](https://github.com/Vorn-MC/GroundRules/actions/workflows/build.yml/badge.svg)](https://github.com/Vorn-MC/GroundRules/actions/workflows/build.yml)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1%E2%80%9326.4-3C8527.svg?style=for-the-badge)](#)
+[![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%2B%20Forge-orange.svg?style=for-the-badge)](#)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+
 Smarter structure placement for Minecraft: minimum spacing between structures, flat
 ground for surface structures, and no carving into mountains.
+
+## Documentation
+
+- Wiki: https://vorn-mc.github.io/wikis/groundrules/
+- Source and issues: https://github.com/Vorn-MC/GroundRules
 
 Target: Minecraft Java 26.1 through 26.4. Fabric and Forge are supported for every
 release in that range.
@@ -93,3 +103,7 @@ The first server run needs `run/eula.txt` (Fabric) or `forge-<version>/run-forge
 (Forge) containing `eula=true`.
 
 - [Design plan](PLAN.md)
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
