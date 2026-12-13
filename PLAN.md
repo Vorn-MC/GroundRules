@@ -1,6 +1,6 @@
 # Ground Rules — plan de conception
 
-> Statut : proposition, aucun code écrit.
+> Statut : Phase 0 validée (squelette Fabric 26.4 + cinq mixins de log) ; Phase 1 à venir.
 > Date : 2026-12-13.
 > Cible : Minecraft Java **26.x**, **Fabric d'abord**, puis **Forge**. NeoForge est retiré
 > du périmètre (décision du mainteneur).
@@ -594,11 +594,12 @@ Le coût principal est l'échantillonnage de hauteurs. Objectifs :
 - **Stonecutter 0.10** : un seul arbre de sources, des commentaires de préprocesseur
   (`//? if <26.3 { ... }`) pour les ruptures d'API, et un sous-projet par
   `(version, loader)`.
-- **Template Stonecutter multiloader** comme base : sources communes à la racine,
-  sous-projets `versions/<mc>-<loader>`, scripts `build.fabric.gradle.kts` et
-  `build.forge.gradle.kts`. Le **MultiLoader-Template** (Jaredlll08) sert de référence
-  pour la structure `common`/`fabric` et les scripts de build ; sa branche 26.4 utilise
-  Java 25 et Loom 1.19.7. On n'utilise pas sa partie NeoForge.
+- **Template Stonecutter Fabric** comme base pour la Phase 0 : sources communes à la
+  racine, un nœud `versions/26.4` et un `build.gradle.kts` central. En Phase 2, on ajoute
+  un nœud `26.4-forge` et un `build.forge.gradle.kts` (ou un script central conditionnel).
+  Le **MultiLoader-Template** (Jaredlll08) sert de référence pour la structure
+  `common`/`fabric` et les scripts de build ; sa branche 26.4 utilise Java 25 et Loom
+  1.19.7. On n'utilise pas sa partie NeoForge.
 - **ForgeGradle 7** (`net.minecraftforge.gradle` `[7.0.29,8.0)`) pour le module Forge.
   Forge 26.4 utilise MCPConfig avec un TSRG **identité** (les jars sont déjà en noms
   Mojang), donc `mappings channel: 'official', version: '26.4'` fonctionne.
@@ -622,22 +623,19 @@ Stonecutter + ForgeGradle 7 s'avère incompatible.
 
 ```
 GroundRules/
-├── settings.gradle.kts          # Stonecutter, sous-projets versions/<mc>-<loader>
+├── settings.gradle.kts          # Stonecutter; Phase 0: versions("26.4")
 ├── stonecutter.gradle.kts
 ├── stonecutter.properties.toml  # versions, deps, compat ranges
-├── build.fabric.gradle.kts
-├── build.forge.gradle.kts
+├── build.gradle.kts             # central Fabric script (Phase 0)
+├── build.forge.gradle.kts       # Phase 2
 ├── src/main/java/...            # common
 ├── src/main/resources/
 │   ├── fabric.mod.json
-│   ├── META-INF/mods.toml
+│   ├── META-INF/mods.toml       # Phase 2
 │   ├── groundrules.mixins.json
 │   └── data/groundrules/tags/worldgen/structure/*.json
 └── versions/
-    ├── 26.1-fabric/
-    ├── 26.1-forge/
-    ├── ...
-    └── 26.4-forge/
+    └── 26.4/                    # Phase 0; puis 26.1-fabric, 26.1-forge, ...
 ```
 
 Les sources versionnées restent dans `src/main/java` ; Stonecutter génère les variantes
@@ -688,9 +686,14 @@ qu'après validation du module Forge 26.4.
 
 ## 7. Phases de réalisation
 
-### Phase 0 — Spike Fabric 26.4 (2–3 jours)
+### Phase 0 — Spike Fabric 26.4 (2–3 jours) — ✅ terminée le 2026-12-13
 
 But : prouver que la pile Fabric tient et que les hooks sont appelés.
+
+Résultat : `gradle build` OK (`groundrules-0.1.0+26.4.jar`), `:26.4:runServer` OK.
+Les cinq hooks sont appelés au démarrage : `terrainAdaptation` (JigsawStructure),
+`getPotentialStructureChunk`, `isStructureChunk`, `findValidGenerationPoint`
+(MineshaftStructure), `placeInChunk`. Loom 1.19.7 + Stonecutter 0.10 + Java 25.
 
 - squelette Stonecutter 26.4 avec Fabric uniquement ;
 - cinq mixins de log : `getPotentialStructureChunk` (relocalisation),
@@ -851,20 +854,18 @@ Livrable : support complet de la plage 26.x sur Fabric et Forge.
    (alias `/gr`), package `dev.vornmc.groundrules`, licence MIT.
 7. **Client** : pas d'aperçu client dans le MVP ; tout côté serveur.
 
-### 10.1 Questions restantes
+### 10.1 Réponses validées (mainteneur, 2026-12-13)
 
-1. Si aucun chunk plat n'existe dans la cellule : on ignore la structure, et l'API
-   retourne un candidat non-original qui sera rejeté à la génération. C'est la seule
-   façon de ne jamais exposer l'origine. OK ?
-2. La relocalisation ne traite que la **platitude + le biome** ; les conflits de distance
-   restent des refus avec priorité. OK, ou tu veux aussi relocaliser pour la distance ?
-3. Rayon de recherche par défaut : 4 chunks / 32 candidats. OK ?
-4. La limite « un mod qui réimplémente le calcul vanilla peut retrouver l'origine » est
-   acceptable ? On ne peut pas l'empêcher sans modifier les structure sets.
-5. Ordre de sortie : Fabric 26.4, puis Forge 26.4, puis les cinq autres versions. OK ?
-6. Si le candidat vanilla est déjà plat et valide, on le garde (aucun déplacement). OK ?
-   C'est le seul cas où la position exposée coïncide avec la vanilla ; ce n'est pas une
-   fuite, c'est la position finale.
+1. Aucun chunk plat dans la cellule : structure ignorée, candidat non-original rejeté à
+   la génération. **Oui.**
+2. Relocalisation sur **platitude + biome** ; les conflits de distance restent des refus
+   avec priorité. **Oui.**
+3. Rayon de recherche par défaut : 4 chunks / 32 candidats. **Oui.**
+4. Limite « un mod qui réimplémente le calcul vanilla peut retrouver l'origine »
+   acceptée. **Oui.**
+5. Ordre de sortie : Fabric 26.4, puis Forge 26.4, puis les cinq autres versions. **Oui.**
+6. Candidat vanilla déjà plat et valide conservé (aucun déplacement). **Oui.** C'est le
+   seul cas où la position finale coïncide avec la vanilla ; ce n'est pas une fuite.
 
 ## 11. Annexes
 
