@@ -1,10 +1,11 @@
 package dev.vornmc.groundrules.placement;
 
 import dev.vornmc.groundrules.classify.StructureInfo;
-import dev.vornmc.groundrules.config.HeightmapType;
 import dev.vornmc.groundrules.config.RelocationRule;
 import dev.vornmc.groundrules.config.StructureRule;
+import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 
 import java.util.ArrayList;
@@ -84,25 +85,27 @@ public final class RelocationPlanner {
 
             int centerX = candidate.x() * 16 + 8;
             int centerZ = candidate.z() * 16 + 8;
-            int surfaceY = relocation.requireBiome()
-                    ? context.heightAt(centerX, centerZ, HeightmapType.WORLD_SURFACE_WG)
-                    : 0;
+            Holder<Biome> biome = null;
+            if (relocation.requireBiome()) {
+                biome = context.biomeAt(centerX, context.seaLevel(), centerZ);
+            }
+
+            HeightMetrics metrics = null;
+            if (set.rule().flatness().enabled()) {
+                int coarseStep = Math.max(set.rule().flatness().sampleStep(), relocation.coarseStep());
+                metrics = HeightMetrics.sampleThree(context, centerX, centerZ, set.rule().flatness(), coarseStep);
+                if (!metrics.passes(set.rule().flatness())) {
+                    continue;
+                }
+            }
 
             for (StructureInfo info : set.structures()) {
-                if (relocation.requireBiome() && !context.hasBiomeAt(info, centerX, surfaceY, centerZ)) {
+                if (relocation.requireBiome() && !context.hasBiomeAt(info, biome)) {
                     continue;
                 }
                 StructureRule structureRule = set.structureRules().get(info);
                 if (structureRule == null || !structureRule.enabled()) {
                     continue;
-                }
-                HeightMetrics metrics = null;
-                if (structureRule.flatness().enabled()) {
-                    int coarseStep = Math.max(structureRule.flatness().sampleStep(), relocation.coarseStep());
-                    metrics = HeightMetrics.sampleThree(context, centerX, centerZ, structureRule.flatness(), coarseStep);
-                    if (!metrics.passes(structureRule.flatness())) {
-                        continue;
-                    }
                 }
 
                 int moved = Math.max(Math.abs(candidate.x() - original.x()), Math.abs(candidate.z() - original.z()));

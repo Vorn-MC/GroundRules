@@ -123,6 +123,10 @@ public final class PlacementContext {
         filterCache.put(new FilterKey(placement, chunkX, chunkZ), result);
     }
 
+    public int seaLevel() {
+        return generator.getSeaLevel();
+    }
+
     public int heightAt(int x, int z, HeightmapType type) {
         HeightKey key = new HeightKey(x, z, type);
         Integer cached = heightCache.get(key);
@@ -138,7 +142,7 @@ public final class PlacementContext {
     }
 
     public HeightMetrics.FluidKind fluidAt(int x, int z, int height, HeightmapType type) {
-        FluidKey key = new FluidKey(x, z, type);
+        FluidKey key = new FluidKey(x, z, height, type);
         HeightMetrics.FluidKind cached = fluidCache.get(key);
         if (cached != null) {
             return cached;
@@ -162,7 +166,14 @@ public final class PlacementContext {
     }
 
     public boolean hasBiomeAt(StructureInfo info, int blockX, int y, int blockZ) {
-        Holder<Biome> biome = biomeAccess.getNoiseBiome(blockX >> 2, y >> 2, blockZ >> 2);
+        return hasBiomeAt(info, biomeAt(blockX, y, blockZ));
+    }
+
+    public Holder<Biome> biomeAt(int blockX, int y, int blockZ) {
+        return biomeAccess.getNoiseBiome(blockX >> 2, y >> 2, blockZ >> 2);
+    }
+
+    public boolean hasBiomeAt(StructureInfo info, Holder<Biome> biome) {
         return biome != null && info.structure().biomes().contains(biome);
     }
 
@@ -204,7 +215,7 @@ public final class PlacementContext {
     private record HeightKey(int x, int z, HeightmapType type) {
     }
 
-    private record FluidKey(int x, int z, HeightmapType type) {
+    private record FluidKey(int x, int z, int height, HeightmapType type) {
     }
 
     private record RelocationKey(StructurePlacement placement, int cellX, int cellZ) {

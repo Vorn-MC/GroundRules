@@ -21,9 +21,13 @@ public final class NoiseColumnCompat {
             int height
     ) {
         NoiseColumn column = generator.getBaseColumn(x, z, heightAccessor, randomState);
-        int y = Math.max(heightAccessor.getMinY(), Math.min(heightAccessor.getMaxY(), height));
-        boolean water = isBlock(column, y, Blocks.WATER) || isBlock(column, y - 1, Blocks.WATER);
-        boolean lava = isBlock(column, y, Blocks.LAVA) || isBlock(column, y - 1, Blocks.LAVA);
+        int minY = heightAccessor.getMinY();
+        int maxY = heightAccessor.getMaxY();
+        int y = Math.max(minY, Math.min(maxY, height));
+        boolean above = y + 1 <= maxY;
+        boolean below = y - 1 >= minY;
+        boolean water = (above && isBlock(column, y + 1, Blocks.WATER)) || isBlock(column, y, Blocks.WATER) || (below && isBlock(column, y - 1, Blocks.WATER));
+        boolean lava = (above && isBlock(column, y + 1, Blocks.LAVA)) || isBlock(column, y, Blocks.LAVA) || (below && isBlock(column, y - 1, Blocks.LAVA));
         return water && lava
                 ? HeightMetrics.FluidKind.BOTH
                 : water

@@ -22,8 +22,8 @@ public final class NoiseColumnCompat {
     ) {
         NoiseColumn column = generator.getBaseColumn(x, z, heightAccessor, randomState);
         int y = Math.max(column.minBlockY(), Math.min(column.maxBlockY(), height));
-        boolean water = isBlock(column, y, Blocks.WATER) || isBlock(column, y - 1, Blocks.WATER);
-        boolean lava = isBlock(column, y, Blocks.LAVA) || isBlock(column, y - 1, Blocks.LAVA);
+        boolean water = isBlock(column, y + 1, Blocks.WATER) || isBlock(column, y, Blocks.WATER) || isBlock(column, y - 1, Blocks.WATER);
+        boolean lava = isBlock(column, y + 1, Blocks.LAVA) || isBlock(column, y, Blocks.LAVA) || isBlock(column, y - 1, Blocks.LAVA);
         return water && lava
                 ? HeightMetrics.FluidKind.BOTH
                 : water
