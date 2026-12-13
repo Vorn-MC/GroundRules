@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = AbstractSpreadingStructurePlacement.class, remap = false)
-public abstract class AbstractSpreadingStructurePlacementMixin {
+public abstract class StructurePlacementMixin {
     @Inject(method = "isStructureChunk", at = @At("RETURN"), cancellable = true, remap = false)
     private void groundrules$filterDistance(
             ChunkGeneratorStructureState state,

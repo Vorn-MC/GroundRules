@@ -1,6 +1,6 @@
 # Ground Rules — plan de conception
 
-> Statut : Phases 1 et 2 implémentées pour Fabric 26.4 et Forge 26.4 (2026-12-13) ; Phase 3 multi-version à venir.
+> Statut : Phases 1 à 3 implémentées pour Fabric et Forge sur 26.1 → 26.4 (2026-12-13).
 > Date : 2026-12-13.
 > Cible : Minecraft Java **26.x**, **Fabric d'abord**, puis **Forge**. NeoForge est retiré
 > du périmètre (décision du mainteneur).
@@ -624,22 +624,29 @@ Stonecutter + ForgeGradle 7 s'avère incompatible.
 
 ```
 GroundRules/
-├── settings.gradle.kts          # Stonecutter; Phase 0: versions("26.4")
+├── settings.gradle.kts          # Stonecutter: versions("26.1", ..., "26.4")
 ├── stonecutter.gradle.kts
 ├── stonecutter.properties.toml  # versions, deps, compat ranges
-├── build.gradle.kts             # central Fabric script (Phase 0)
-├── forge-26.4/build.gradle.kts  # sous-projet Forge (Phase 2)
+├── build.gradle.kts             # central Fabric script
+├── forge-26.1/build.gradle.kts  # sous-projets Forge
+├── ...
+├── forge-26.4/build.gradle.kts
 ├── src/main/java/...            # common
 ├── src/main/resources/
 │   ├── groundrules.mixins.json
 │   ├── pack.mcmeta
 │   └── data/groundrules/tags/worldgen/structure/*.json
+├── src/compat/legacy/...        # adaptateurs 26.1 / 26.2
+├── src/compat/26.1/...          # adaptateurs et mixins 26.1
+├── src/compat/26.3/...          # adaptateurs et mixins 26.3
+├── src/compat/26.4/...          # adaptateurs et mixins 26.4
 ├── src/fabric/java/...          # entrée Fabric
 ├── src/fabric/resources/fabric.mod.json
 ├── src/forge/java/...           # entrée Forge
-├── src/forge/resources/META-INF/mods.toml
-└── versions/
-    └── 26.4/                    # nœud Stonecutter Fabric; puis 26.1, ...
+└── versions/                    # nœuds Stonecutter Fabric
+    ├── 26.1/
+    ├── ...
+    └── 26.4/
 ```
 
 Les sources versionnées restent dans `src/main/java` ; Stonecutter génère les variantes
@@ -754,13 +761,16 @@ Forge 26.4 ne reconnaît pas encore `JAVA_25`.
 
 Livrable : parité Fabric/Forge sur 26.4.
 
-### Phase 3 — Multi-version 26.1 → 26.4 (1–2 semaines)
+### Phase 3 — Multi-version 26.1 → 26.4 (1–2 semaines) — ✅ terminée le 2026-12-13
 
-- ajout des versions 26.1, 26.1.1, 26.1.2, 26.2, 26.3 ;
-- adaptateurs de version + conditions Stonecutter ;
-- CI matrice 6 × 2 (Fabric + Forge) ;
-- tests de fumée par version ;
-- 12 jars.
+- versions 26.1, 26.1.1, 26.1.2, 26.2, 26.3 ajoutées via Stonecutter ;
+- adaptateurs de version isolés dans `src/compat/` (biomes, colonnes de bruit, sel de
+  placement, permission des commandes) ;
+- six modules Forge, de `forge-26.1` (Forge 62.0.9) à `forge-26.4` (Forge 67.0.4) ;
+- builds Fabric et Forge validés pour les six versions ;
+- tests de fumée serveur réussis sur les six versions Fabric et les six versions Forge :
+  `Ground Rules ready` est émis après le démarrage du monde ;
+- 12 jars collectés dans `build/libs/0.1.0/`.
 
 Livrable : support complet de la plage 26.x sur Fabric et Forge.
 

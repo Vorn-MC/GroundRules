@@ -37,7 +37,7 @@ public final class StructureIndex {
         Map<Structure, StructureInfo> byStructure = new IdentityHashMap<>();
         List<StructureInfo> all = new ArrayList<>();
 
-        for (Holder.Reference<Structure> holder : registry.holders()) {
+        for (Holder.Reference<Structure> holder : registry.listElements().toList()) {
             Identifier id = holder.key().identifier();
             Set<String> tags = new HashSet<>();
             holder.tags().forEach(tag -> tags.add("#" + tag.location()));

@@ -22,9 +22,16 @@ repositories {
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
 }
 
+val compatJavaDirs = when {
+    sc.current.parsed >= "26.4" -> listOf("src/compat/spreading/java", "src/compat/26.4/java")
+    sc.current.parsed >= "26.3" -> listOf("src/compat/legacy/java", "src/compat/spreading/java", "src/compat/26.3/java")
+    else -> listOf("src/compat/legacy/java", "src/compat/26.1/java")
+}
+
 sourceSets {
     main {
         java.srcDir("src/fabric/java")
+        java.srcDirs(compatJavaDirs)
         resources.srcDir("src/fabric/resources")
     }
 }
@@ -77,6 +84,7 @@ tasks {
             register("version", "${sc.properties["mod.version"]}+${sc.current.version}")
             register("minecraft", sc.properties["mod.mc_compat"])
             register("loader", sc.properties["deps.fabric_loader"])
+            register("fabric_api", sc.properties["deps.fabric_api"])
         }
 
         filesMatching("fabric.mod.json") { expand(props) }

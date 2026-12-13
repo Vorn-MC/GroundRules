@@ -2,19 +2,19 @@ package dev.vornmc.groundrules.placement;
 
 import dev.vornmc.groundrules.classify.StructureIndex;
 import dev.vornmc.groundrules.classify.StructureInfo;
+import dev.vornmc.groundrules.compat.BiomeAccess;
+import dev.vornmc.groundrules.compat.NoiseColumnCompat;
 import dev.vornmc.groundrules.config.HeightmapType;
 import dev.vornmc.groundrules.config.RuleSet;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
@@ -32,7 +32,7 @@ public final class PlacementContext {
     private final ChunkGenerator generator;
     private final LevelHeightAccessor heightAccessor;
     private final String dimensionId;
-    private final NoiseBiomeResolver biomeResolver;
+    private final BiomeAccess biomeAccess;
     private final Map<HeightKey, Integer> heightCache = new ConcurrentHashMap<>();
     private final Map<FluidKey, HeightMetrics.FluidKind> fluidCache = new ConcurrentHashMap<>();
     private final Map<RelocationKey, RelocationResult> relocationCache = new ConcurrentHashMap<>();
@@ -49,7 +49,7 @@ public final class PlacementContext {
         this.generator = generator;
         this.heightAccessor = heightAccessor;
         this.dimensionId = dimensionId;
-        this.biomeResolver = generator.getBiomeSource().createCachingResolver(state.randomState());
+        this.biomeAccess = BiomeAccess.create(generator, state);
     }
 
     public void rebuildSetInfos(RuleSet rules, StructureIndex index) {
@@ -143,17 +143,8 @@ public final class PlacementContext {
         if (cached != null) {
             return cached;
         }
-        NoiseColumn column = generator.getBaseColumn(x, z, heightAccessor, state.randomState());
-        int y = Math.max(column.minBlockY(), Math.min(column.maxBlockY(), height));
-        boolean water = isBlock(column, y, Blocks.WATER) || isBlock(column, y - 1, Blocks.WATER);
-        boolean lava = isBlock(column, y, Blocks.LAVA) || isBlock(column, y - 1, Blocks.LAVA);
-        HeightMetrics.FluidKind result = water && lava
-                ? HeightMetrics.FluidKind.BOTH
-                : water
-                ? HeightMetrics.FluidKind.WATER
-                : lava
-                ? HeightMetrics.FluidKind.LAVA
-                : HeightMetrics.FluidKind.NONE;
+        HeightMetrics.FluidKind result = NoiseColumnCompat.fluidAt(
+                generator, heightAccessor, state.randomState(), x, z, height);
         if (fluidCache.size() > MAX_CACHE_ENTRIES) {
             fluidCache.clear();
         }
@@ -171,12 +162,12 @@ public final class PlacementContext {
     }
 
     public boolean hasBiomeAt(StructureInfo info, int blockX, int y, int blockZ) {
-        Holder<Biome> biome = biomeResolver.getNoiseBiome(blockX >> 2, y >> 2, blockZ >> 2);
+        Holder<Biome> biome = biomeAccess.getNoiseBiome(blockX >> 2, y >> 2, blockZ >> 2);
         return biome != null && info.structure().biomes().contains(biome);
     }
 
     public boolean hasBiome(SetInfo set, int centerX, int centerZ, int y, int radius) {
-        Set<Holder<Biome>> biomes = biomeResolver.getBiomesWithin(centerX, y, centerZ, radius);
+        Set<Holder<Biome>> biomes = biomeAccess.getBiomesWithin(centerX, y, centerZ, radius);
         for (StructureInfo info : set.structures()) {
             for (Holder<Biome> biome : biomes) {
                 if (info.structure().biomes().contains(biome)) {
@@ -201,14 +192,6 @@ public final class PlacementContext {
 
     public String dimensionId() {
         return dimensionId;
-    }
-
-    private static boolean isBlock(NoiseColumn column, int y, Block block) {
-        if (y < column.minBlockY() || y > column.maxBlockY()) {
-            return false;
-        }
-        var state = column.getBlock(y);
-        return state != null && state.getBlock() == block;
     }
 
     private static Heightmap.Types toTypes(HeightmapType type) {

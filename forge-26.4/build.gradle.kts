@@ -43,8 +43,8 @@ dependencies {
 
 sourceSets {
     main {
-        java.setSrcDirs(listOf("../src/main/java", "../src/forge/java"))
-        resources.setSrcDirs(listOf("../src/main/resources", "../src/forge/resources"))
+        java.setSrcDirs(listOf("../src/main/java", "../src/forge/java") + listOf("../src/compat/spreading/java", "../src/compat/26.4/java"))
+        resources.setSrcDirs(listOf("../src/main/resources", "src/main/resources"))
         output.setResourcesDir(java.destinationDirectory.get().asFile)
     }
     test {

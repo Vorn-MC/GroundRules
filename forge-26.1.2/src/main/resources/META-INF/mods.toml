@@ -4,21 +4,21 @@ license="MIT"
 
 [[mods]]
 modId="groundrules"
-version="0.1.0+26.4-forge"
+version="0.1.0+26.1.2-forge"
 displayName="Ground Rules"
 authors="VornMC"
-description='''Smarter structure placement for Minecraft: minimum spacing between structures, flat ground for surface structures, and no carving into mountains.'''
+description="Smarter structure placement for Minecraft: minimum spacing between structures, flat ground for surface structures, and no carving into mountains."
 
 [[dependencies.groundrules]]
 modId="forge"
 mandatory=true
-versionRange="[67.0.4,)"
+versionRange="[64.1.6,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.groundrules]]
 modId="minecraft"
 mandatory=true
-versionRange="[26.4,26.5)"
+versionRange="[26.1.2,26.2)"
 ordering="NONE"
 side="BOTH"

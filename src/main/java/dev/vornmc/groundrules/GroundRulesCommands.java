@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import dev.vornmc.groundrules.classify.StructureInfo;
+import dev.vornmc.groundrules.compat.PermissionCompat;
 import dev.vornmc.groundrules.config.Preset;
 import dev.vornmc.groundrules.config.StructureRule;
 import dev.vornmc.groundrules.placement.HeightMetrics;
@@ -42,29 +43,29 @@ public final class GroundRulesCommands {
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> build(String name) {
         return Commands.literal(name)
                 .then(Commands.literal("status")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .executes(GroundRulesCommands::status))
                 .then(Commands.literal("reload")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
                         .executes(GroundRulesCommands::reload))
                 .then(Commands.literal("list")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .executes(context -> list(context, null)))
                 .then(Commands.literal("why")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                 .executes(GroundRulesCommands::why)))
                 .then(Commands.literal("preset")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
                         .then(Commands.literal("light").executes(context -> preset(context, Preset.LIGHT)))
                         .then(Commands.literal("balanced").executes(context -> preset(context, Preset.BALANCED)))
                         .then(Commands.literal("strict").executes(context -> preset(context, Preset.STRICT))))
                 .then(Commands.literal("debug")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .then(Commands.literal("on").executes(context -> debug(context, true)))
                         .then(Commands.literal("off").executes(context -> debug(context, false))))
                 .then(Commands.literal("tags")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)).cast())
+                        .requires(PermissionCompat.require(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .executes(GroundRulesCommands::tags));
     }
 

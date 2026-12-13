@@ -1,6 +1,6 @@
 package dev.vornmc.groundrules.placement;
 
-import dev.vornmc.groundrules.mixin.AbstractSpreadingStructurePlacementAccessor;
+import dev.vornmc.groundrules.compat.SaltAccess;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
@@ -16,7 +16,7 @@ public final class VanillaPlacement {
         int cellX = Math.floorDiv(chunkX, spacing);
         int cellZ = Math.floorDiv(chunkZ, spacing);
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
-        int salt = ((AbstractSpreadingStructurePlacementAccessor) (Object) placement).groundrules$salt();
+        int salt = ((SaltAccess) (Object) placement).groundrules$salt();
         random.setLargeFeatureWithSalt(seed, cellX, cellZ, salt);
         int range = spacing - separation;
         int offsetX = placement.spreadType().evaluate(random, range);

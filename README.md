@@ -3,13 +3,14 @@
 Smarter structure placement for Minecraft: minimum spacing between structures, flat
 ground for surface structures, and no carving into mountains.
 
-Target: Minecraft Java 26.4. Fabric and Forge are supported; 26.1–26.3 are planned.
+Target: Minecraft Java 26.1 through 26.4. Fabric and Forge are supported for every
+release in that range.
 
 ## Status
 
-Phase 2 is implemented: Fabric 26.4 and Forge 26.4 share the same placement rules,
-commands, config and default tags. The mod applies real placement rules instead of
-only logging the worldgen hooks:
+Phase 3 is implemented: the same placement rules, commands, config and default tags
+are built for Fabric and Forge on 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4. The mod
+applies real placement rules instead of only logging the worldgen hooks:
 
 - minimum gap between structure sets, with priority-based conflict resolution;
 - flat-ground validation for surface structures;
@@ -19,8 +20,8 @@ only logging the worldgen hooks:
 - `/groundrules` (alias `/gr`) commands: `status`, `list`, `tags`, `reload`, `preset`,
   `why`, `debug`.
 
-Minecraft 26.1–26.3 and NeoForge are not built yet. Forge uses ForgeGradle 7 and
-Forge 26.4-67.0.4.
+NeoForge is out of scope. Forge uses ForgeGradle 7; each Forge module pins its matching
+Forge version from 62.0.9 (26.1) to 67.0.4 (26.4).
 
 ## Commands
 
@@ -54,21 +55,41 @@ heuristic classification from its terrain adaptation and generation step.
 
 Requires Java 25.
 
+Build and test one version:
+
 ```bash
-./gradlew :26.4:test :forge-26.4:test
-./gradlew :26.4:buildAndCollect :forge-26.4:buildAndCollect
-./gradlew :26.4:runServer
-./gradlew :forge-26.4:runServer
+./gradlew :26.1:test :forge-26.1:test
+./gradlew :26.1:buildAndCollect :forge-26.1:buildAndCollect
 ```
 
-The collected jars are written to `build/libs/<version>/`:
+Or build every Fabric and Forge module:
+
+```bash
+./gradlew :26.1:buildAndCollect :26.1.1:buildAndCollect :26.1.2:buildAndCollect \
+  :26.2:buildAndCollect :26.3:buildAndCollect :26.4:buildAndCollect \
+  :forge-26.1:buildAndCollect :forge-26.1.1:buildAndCollect :forge-26.1.2:buildAndCollect \
+  :forge-26.2:buildAndCollect :forge-26.3:buildAndCollect :forge-26.4:buildAndCollect
+```
+
+Run a development server for a specific version and loader:
+
+```bash
+./gradlew :26.1:runServer
+./gradlew :forge-26.1:runServer
+```
+
+The collected jars are written to `build/libs/<version>/`, one Fabric and one Forge
+artifact per Minecraft version:
 
 ```text
+groundrules-0.1.0+26.1.jar
+groundrules-0.1.0+26.1-forge.jar
+...
 groundrules-0.1.0+26.4.jar
 groundrules-0.1.0+26.4-forge.jar
 ```
 
-The first server run needs `run/eula.txt` (Fabric) or `forge-26.4/run-forge/eula.txt`
+The first server run needs `run/eula.txt` (Fabric) or `forge-<version>/run-forge/eula.txt`
 (Forge) containing `eula=true`.
 
 - [Design plan](PLAN.md)

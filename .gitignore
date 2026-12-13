@@ -47,4 +47,4 @@ replay_*.log
 versions/
 
 # forge run logs
-forge-26.4/logs/
+forge-*/logs/

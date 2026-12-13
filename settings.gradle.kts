@@ -17,10 +17,10 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        versions("26.4")
+        versions("26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4")
         vcsVersion = "26.4"
     }
 }
 
 rootProject.name = "Ground Rules"
-include(":forge-26.4")
+include(":forge-26.1", ":forge-26.1.1", ":forge-26.1.2", ":forge-26.2", ":forge-26.3", ":forge-26.4")
