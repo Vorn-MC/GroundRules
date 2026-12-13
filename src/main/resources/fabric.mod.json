@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Smarter structure placement for Minecraft: minimum spacing between structures, flat ground for surface structures, and no carving into mountains.",
+  "authors": [
+    "VornMC"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Vorn-MC/GroundRules",
+    "sources": "https://github.com/Vorn-MC/GroundRules"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "dev.vornmc.groundrules.GroundRules"
+    ]
+  },
+  "mixins": [
+    "groundrules.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}"
+  }
+}

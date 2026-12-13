@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "dev.vornmc.groundrules.mixin",
+  "compatibilityLevel": "${java}",
+  "mixins": [
+    "RandomSpreadStructurePlacementMixin",
+    "AbstractSpreadingStructurePlacementMixin",
+    "StructureFindGenerationPointMixin",
+    "StructureStartMixin",
+    "StructureTerrainAdaptationMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
