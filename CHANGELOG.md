@@ -15,3 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Maven group is now `dev.vornmc`.
+
+### Fixed
+
+- CI retries transient dependency resolution failures.
