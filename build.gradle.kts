@@ -1,5 +1,6 @@
 plugins {
     id("dev.kikugie.loom-back-compat")
+    id("groundrules.kotlin-conventions")
 }
 
 version = "${sc.properties["mod.version"]}+${sc.current.version}"
@@ -32,15 +33,19 @@ sourceSets {
     main {
         java.srcDir("src/fabric/java")
         java.srcDirs(compatJavaDirs)
+        kotlin.srcDir("src/main/kotlin")
         resources.srcDir("src/fabric/resources")
     }
 }
+
+val embeddedKotlin = configurations.maybeCreate("embeddedKotlin")
 
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     loomx.applyMojangMappings()
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+    add("embeddedKotlin", "org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
@@ -97,6 +102,9 @@ tasks {
         val name = sc.properties["mod.id"]
         inputs.property("mod_id", name)
         from("../../LICENSE") { rename { "$it-$name" } }
+        if (this.name == "jar" || this.name == "remapJar") {
+            from(embeddedKotlin.map { zipTree(it) }) { exclude("META-INF/**") }
+        }
     }
 
     test {

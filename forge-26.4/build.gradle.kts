@@ -1,5 +1,6 @@
 plugins {
     java
+    id("groundrules.kotlin-conventions")
     id("net.minecraftforge.gradle") version "7.0.42"
 }
 
@@ -35,8 +36,11 @@ minecraft {
     }
 }
 
+val embeddedKotlin by configurations.creating
+
 dependencies {
     "implementation"(minecraft.dependency("net.minecraftforge:forge:26.4-67.0.4"))
+    "embeddedKotlin"("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     "testImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.11.4")
 }
@@ -44,6 +48,7 @@ dependencies {
 sourceSets {
     main {
         java.setSrcDirs(listOf("../src/main/java", "../src/forge/java") + listOf("../src/compat/spreading/java", "../src/compat/26.4/java"))
+        kotlin.setSrcDirs(listOf("../src/main/kotlin"))
         resources.setSrcDirs(listOf("../src/main/resources", "src/main/resources"))
         output.setResourcesDir(java.destinationDirectory.get().asFile)
     }
@@ -53,9 +58,25 @@ sourceSets {
 }
 
 tasks {
+    withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        compilerOptions {
+            listOf(
+                file("../src/main/java"),
+                file("../src/forge/java"),
+                file("../src/compat/spreading/java"),
+                file("../src/compat/26.4/java")
+            ).forEach { root ->
+                freeCompilerArgs.add("-Xjava-source-roots=${root.absolutePath}")
+            }
+        }
+    }
+
     withType<Jar> {
         manifest.attributes("MixinConfigs" to "groundrules.mixins.json")
         from("../LICENSE") { rename { "$it-groundrules" } }
+        if (name == "jar") {
+            from(embeddedKotlin.map { zipTree(it) }) { exclude("META-INF/**") }
+        }
     }
 
     test {
