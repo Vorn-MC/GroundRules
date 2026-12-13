@@ -28,9 +28,10 @@ bin/
 
 *.DS_Store
 
-# fabric
+# run directories
 
 run/
+run-forge/
 
 # java
 
@@ -44,3 +45,6 @@ replay_*.log
 
 # stonecutter generated build trees
 versions/
+
+# forge run logs
+forge-26.4/logs/

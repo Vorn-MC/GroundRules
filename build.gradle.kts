@@ -22,6 +22,13 @@ repositories {
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
 }
 
+sourceSets {
+    main {
+        java.srcDir("src/fabric/java")
+        resources.srcDir("src/fabric/resources")
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     loomx.applyMojangMappings()
@@ -32,7 +39,7 @@ dependencies {
 }
 
 loom {
-    fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json")
+    fabricModJsonPath = rootProject.file("src/fabric/resources/fabric.mod.json")
 
     decompilerOptions.named("vineflower") {
         options.put("mark-corresponding-synthetics", "1")
