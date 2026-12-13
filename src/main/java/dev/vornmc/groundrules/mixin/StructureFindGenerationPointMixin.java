@@ -11,17 +11,13 @@ import java.util.Optional;
 
 @Mixin(value = Structure.class, remap = false)
 public abstract class StructureFindGenerationPointMixin {
-    @Inject(method = "findValidGenerationPoint", at = @At("RETURN"), remap = false)
-    private void groundrules$logFindValidGenerationPoint(
+    @Inject(method = "findValidGenerationPoint", at = @At("HEAD"), cancellable = true, remap = false)
+    private void groundrules$checkFlatness(
             Structure.GenerationContext context,
             CallbackInfoReturnable<Optional<Structure.GenerationStub>> cir
     ) {
-        Optional<Structure.GenerationStub> result = cir.getReturnValue();
-        GroundRules.logOnce(
-                "findValidGenerationPoint",
-                "Ground Rules hook: findValidGenerationPoint called for {} (present={})",
-                getClass().getSimpleName(),
-                result != null && result.isPresent()
-        );
+        if (!GroundRules.allowGenerationPoint((Structure) (Object) this, context)) {
+            cir.setReturnValue(Optional.empty());
+        }
     }
 }

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:stronghold",
+    "minecraft:mineshaft",
+    "minecraft:mineshaft_mesa",
+    "minecraft:buried_treasure"
+  ]
+}

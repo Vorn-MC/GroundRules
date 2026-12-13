@@ -23,6 +23,7 @@
   ],
   "depends": {
     "fabricloader": ">=${loader}",
-    "minecraft": "${minecraft}"
+    "minecraft": "${minecraft}",
+    "fabric-api": ">=0.169.3"
   }
 }
