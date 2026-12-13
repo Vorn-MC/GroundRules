@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "${id}",
+  "id": "groundrules",
   "version": "${version}",
   "name": "${name}",
   "description": "Smarter structure placement for Minecraft: minimum spacing between structures, flat ground for surface structures, and no carving into mountains.",
