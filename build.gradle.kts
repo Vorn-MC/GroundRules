@@ -1,6 +1,6 @@
 plugins {
     id("dev.kikugie.loom-back-compat")
-    id("org.jetbrains.kotlin.jvm")
+    id("groundrules.kotlin-conventions")
 }
 
 version = "${sc.properties["mod.version"]}+${sc.current.version}"
@@ -48,13 +48,6 @@ dependencies {
     add("embeddedKotlin", "org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
-}
-
-kotlin {
-    jvmToolchain(25)
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
-    }
 }
 
 loom {
