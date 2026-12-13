@@ -1,5 +1,6 @@
 plugins {
     java
+    id("org.jetbrains.kotlin.jvm")
     id("net.minecraftforge.gradle") version "7.0.42"
 }
 
@@ -12,6 +13,13 @@ java {
     toolchain {
         vendor = JvmVendorSpec.ADOPTIUM
         languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+kotlin {
+    jvmToolchain(25)
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
     }
 }
 
@@ -35,8 +43,11 @@ minecraft {
     }
 }
 
+val embeddedKotlin by configurations.creating
+
 dependencies {
     "implementation"(minecraft.dependency("net.minecraftforge:forge:26.2-65.1.8"))
+    "embeddedKotlin"("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     "testImplementation"("org.junit.jupiter:junit-jupiter:5.11.4")
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.11.4")
 }
@@ -44,6 +55,7 @@ dependencies {
 sourceSets {
     main {
         java.setSrcDirs(listOf("../src/main/java", "../src/forge/java") + listOf("../src/compat/legacy/java", "../src/compat/26.1/java"))
+        kotlin.setSrcDirs(listOf("../src/main/kotlin"))
         resources.setSrcDirs(listOf("../src/main/resources", "src/main/resources"))
         output.setResourcesDir(java.destinationDirectory.get().asFile)
     }
@@ -53,9 +65,25 @@ sourceSets {
 }
 
 tasks {
+    withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        compilerOptions {
+            listOf(
+                file("../src/main/java"),
+                file("../src/forge/java"),
+                file("../src/compat/legacy/java"),
+                file("../src/compat/26.1/java")
+            ).forEach { root ->
+                freeCompilerArgs.add("-Xjava-source-roots=${root.absolutePath}")
+            }
+        }
+    }
+
     withType<Jar> {
         manifest.attributes("MixinConfigs" to "groundrules.mixins.json")
         from("../LICENSE") { rename { "$it-groundrules" } }
+        if (name == "jar") {
+            from(embeddedKotlin.map { zipTree(it) }) { exclude("META-INF/**") }
+        }
     }
 
     test {

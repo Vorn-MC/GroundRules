@@ -1,4 +1,7 @@
 pluginManagement {
+    plugins {
+        id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    }
     repositories {
         mavenCentral()
         gradlePluginPortal()
