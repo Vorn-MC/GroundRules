@@ -1,6 +1,6 @@
 # Ground Rules — plan de conception
 
-> Statut : Phase 0 validée (squelette Fabric 26.4 + cinq mixins de log) ; Phase 1 à venir.
+> Statut : Phase 1 MVP implémentée pour Fabric 26.4 (2026-12-13) ; Phase 2 Forge à venir.
 > Date : 2026-12-13.
 > Cible : Minecraft Java **26.x**, **Fabric d'abord**, puis **Forge**. NeoForge est retiré
 > du périmètre (décision du mainteneur).
@@ -705,16 +705,28 @@ Les cinq hooks sont appelés au démarrage : `terrainAdaptation` (JigsawStructur
 
 Livrable : dépôt qui compile et lance un serveur Fabric 26.4.
 
-### Phase 1 — MVP Fabric 26.4 (1–2 semaines)
+### Phase 1 — MVP Fabric 26.4 — ✅ MVP implémenté le 2026-12-13
 
 - moteur de règles + config JSON + presets ;
 - tags par défaut + heuristique ;
 - distance précoce en chunks + priorité ;
 - relocalisation déterministe (platitude + biome) avec cache par cellule ;
 - platitude précoce par hauteurs prédites ;
-- commandes `/groundrules status|reload|why|list|preset|debug` ;
+- commandes `/groundrules status|list|tags|reload|why|preset|debug` ;
 - tests unitaires ;
 - 1 jar Fabric 26.4.
+
+Résultat : `:26.4:test` et `:26.4:buildAndCollect` passent ; un serveur de dev 26.4
+démarre avec 52 structures, 17 règles et 3 contextes de placement. `/locate`, `why` et
+`status` ont été vérifiés en jeu.
+
+Limites connues du MVP :
+- la relocalisation utilise un échantillonnage court (3 hauteurs) pour choisir un
+  candidat, puis la validation complète rejette le candidat s'il n'est pas réellement
+  plat ; certains candidats sont donc encore refusés au lieu d'être déplacés ;
+- `/locate` sur une très grande distance peut prendre plusieurs secondes car chaque
+  cellule candidate est évaluée ;
+- Forge n'est pas encore branché.
 
 Livrable : mod utilisable sur Fabric 26.4, avec documentation de config.
 

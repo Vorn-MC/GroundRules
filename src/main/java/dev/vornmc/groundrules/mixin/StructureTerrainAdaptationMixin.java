@@ -10,13 +10,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = Structure.class, remap = false)
 public abstract class StructureTerrainAdaptationMixin {
-    @Inject(method = "terrainAdaptation", at = @At("RETURN"), remap = false)
-    private void groundrules$logTerrainAdaptation(CallbackInfoReturnable<TerrainAdjustment> cir) {
-        GroundRules.logOnce(
-                "terrainAdaptation",
-                "Ground Rules hook: terrainAdaptation called for {} -> {}",
-                getClass().getSimpleName(),
+    @Inject(method = "terrainAdaptation", at = @At("RETURN"), cancellable = true, remap = false)
+    private void groundrules$adaptTerrain(CallbackInfoReturnable<TerrainAdjustment> cir) {
+        TerrainAdjustment adjusted = GroundRules.terrainAdaptation(
+                (Structure) (Object) this,
                 cir.getReturnValue()
         );
+        if (adjusted != null && adjusted != cir.getReturnValue()) {
+            cir.setReturnValue(adjusted);
+        }
     }
 }

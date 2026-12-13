@@ -25,6 +25,8 @@ public abstract class StructureStartMixin {
             ChunkPos chunkPos,
             CallbackInfo ci
     ) {
-        GroundRules.logOnce("placeInChunk", "Ground Rules hook: placeInChunk called");
+        if (GroundRules.debug()) {
+            GroundRules.LOGGER.info("Ground Rules: placeInChunk at {}", chunkPos);
+        }
     }
 }

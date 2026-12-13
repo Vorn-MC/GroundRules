@@ -10,12 +10,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = RandomSpreadStructurePlacement.class, remap = false)
 public abstract class RandomSpreadStructurePlacementMixin {
-    @Inject(method = "getPotentialStructureChunk", at = @At("RETURN"), remap = false)
-    private void groundrules$logPotentialChunk(long seed, int chunkX, int chunkZ, CallbackInfoReturnable<ChunkPos> cir) {
-        GroundRules.logOnce(
-                "getPotentialStructureChunk",
-                "Ground Rules hook: getPotentialStructureChunk called (hasResult={})",
-                cir.getReturnValue() != null
+    @Inject(method = "getPotentialStructureChunk", at = @At("RETURN"), cancellable = true, remap = false)
+    private void groundrules$relocate(
+            long seed,
+            int chunkX,
+            int chunkZ,
+            CallbackInfoReturnable<ChunkPos> cir
+    ) {
+        ChunkPos original = cir.getReturnValue();
+        if (original == null) {
+            return;
+        }
+        ChunkPos relocated = GroundRules.relocate(
+                (RandomSpreadStructurePlacement) (Object) this,
+                seed,
+                chunkX,
+                chunkZ,
+                original
         );
+        if (relocated != null && !relocated.equals(original)) {
+            cir.setReturnValue(relocated);
+        }
     }
 }

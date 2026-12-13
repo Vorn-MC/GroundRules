@@ -1,0 +1,105 @@
+{
+  "enabled": true,
+  "preset": "balanced",
+  "debug": false,
+  "lateValidation": true,
+  "tagOrder": [
+    "#groundrules:surface",
+    "#groundrules:aquatic",
+    "#groundrules:nether",
+    "#groundrules:end",
+    "#groundrules:underground",
+    "#groundrules:exempt"
+  ],
+  "defaults": {
+    "enabled": true,
+    "priority": 100,
+    "distance": {
+      "minGapChunks": 4,
+      "minGapBlocks": 64,
+      "checkVertical": false
+    },
+    "flatness": {
+      "enabled": true,
+      "heightmap": "WORLD_SURFACE_WG",
+      "sampleStep": 4,
+      "footprintRadius": 16,
+      "maxRelief": 3,
+      "maxSlope": 0.75,
+      "allowWater": false,
+      "allowLava": false
+    },
+    "relocation": {
+      "enabled": true,
+      "maxRadiusChunks": 4,
+      "maxCandidates": 8,
+      "coarseStep": 16,
+      "refineStep": 4,
+      "requireBiome": true
+    },
+    "adaptation": "REJECT_STEEP"
+  },
+  "dimensions": {
+    "minecraft:the_nether": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false },
+      "adaptation": "VANILLA"
+    },
+    "minecraft:the_end": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false },
+      "adaptation": "VANILLA"
+    }
+  },
+  "structures": {
+    "#groundrules:surface": {
+      "flatness": {
+        "enabled": true,
+        "heightmap": "WORLD_SURFACE_WG",
+        "allowWater": false
+      },
+      "relocation": { "enabled": true }
+    },
+    "#groundrules:aquatic": {
+      "flatness": {
+        "enabled": true,
+        "heightmap": "OCEAN_FLOOR_WG",
+        "allowWater": true
+      },
+      "relocation": { "enabled": true }
+    },
+    "#groundrules:underground": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false }
+    },
+    "#groundrules:nether": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false },
+      "adaptation": "VANILLA"
+    },
+    "#groundrules:end": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false },
+      "adaptation": "VANILLA"
+    },
+    "#groundrules:exempt": {
+      "enabled": false
+    },
+    "minecraft:stronghold": { "priority": 0 },
+    "minecraft:mineshaft*": { "priority": 0 },
+    "minecraft:buried_treasure": { "priority": 0 },
+    "minecraft:village_*": { "priority": 10 },
+    "minecraft:ancient_city": { "priority": 15 },
+    "minecraft:trial_chambers": { "priority": 15 },
+    "minecraft:monument": { "priority": 20 },
+    "minecraft:pillager_outpost": { "priority": 30 },
+    "minecraft:ruined_portal*": { "priority": 40 },
+    "minecraft:trail_ruins": { "priority": 40 },
+    "minecraft:abandoned_camp_*": { "priority": 50 }
+  }
+}
