@@ -13,10 +13,6 @@ import dev.vornmc.groundrules.placement.PlacementContext;
 import dev.vornmc.groundrules.placement.PlacementContextRegistry;
 import dev.vornmc.groundrules.placement.RelocationResult;
 import dev.vornmc.groundrules.placement.SetInfo;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -37,9 +33,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.LongAdder;
 
-public final class GroundRules implements ModInitializer {
+public final class GroundRules {
     public static final String MOD_ID = "groundrules";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private static volatile Path configDir = Path.of("config", MOD_ID);
 
     private static final AtomicReference<RuleSet> RULES = new AtomicReference<>(new RuleSet(GroundRulesConfig.defaultConfig()));
     private static final AtomicReference<StructureIndex> INDEX = new AtomicReference<>(StructureIndex.empty());
@@ -47,28 +45,17 @@ public final class GroundRules implements ModInitializer {
     private static final Counters COUNTERS = new Counters();
     private static final ThreadLocal<Integer> DISTANCE_DEPTH = ThreadLocal.withInitial(() -> 0);
 
-    @Override
-    public void onInitialize() {
+    public static void initialize(Path directory) {
+        configDir = directory;
         LOGGER.info("Ground Rules initialized");
         loadConfig(null);
-
-        ServerLifecycleEvents.SERVER_STARTING.register(GroundRules::onServerStarting);
-        ServerLifecycleEvents.SERVER_STARTED.register(GroundRules::onServerStarted);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> onServerStopping());
-        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
-            if (success) {
-                loadConfig(server);
-            }
-        });
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                GroundRulesCommands.register(dispatcher));
     }
 
-    private static void onServerStarting(MinecraftServer server) {
+    public static void onServerStarting(MinecraftServer server) {
         loadConfig(server);
     }
 
-    private static void onServerStarted(MinecraftServer server) {
+    public static void onServerStarted(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             PlacementContextRegistry.registerLevel(level, RULES.get(), INDEX.get());
         }
@@ -76,7 +63,7 @@ public final class GroundRules implements ModInitializer {
                 INDEX.get().size(), RULES.get().entryCount(), PlacementContextRegistry.size());
     }
 
-    private static void onServerStopping() {
+    public static void onServerStopping() {
         PlacementContextRegistry.clear();
         INDEX.set(StructureIndex.empty());
     }
@@ -112,7 +99,7 @@ public final class GroundRules implements ModInitializer {
     }
 
     public static Path configPath() {
-        return FabricLoader.getInstance().getConfigDir().resolve(MOD_ID).resolve("config.json");
+        return configDir.resolve("config.json");
     }
 
     public static void registerContext(

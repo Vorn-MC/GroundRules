@@ -1,6 +1,6 @@
 # Ground Rules — plan de conception
 
-> Statut : Phase 1 MVP implémentée pour Fabric 26.4 (2026-12-13) ; Phase 2 Forge à venir.
+> Statut : Phases 1 et 2 implémentées pour Fabric 26.4 et Forge 26.4 (2026-12-13) ; Phase 3 multi-version à venir.
 > Date : 2026-12-13.
 > Cible : Minecraft Java **26.x**, **Fabric d'abord**, puis **Forge**. NeoForge est retiré
 > du périmètre (décision du mainteneur).
@@ -595,14 +595,15 @@ Le coût principal est l'échantillonnage de hauteurs. Objectifs :
   (`//? if <26.3 { ... }`) pour les ruptures d'API, et un sous-projet par
   `(version, loader)`.
 - **Template Stonecutter Fabric** comme base pour la Phase 0 : sources communes à la
-  racine, un nœud `versions/26.4` et un `build.gradle.kts` central. En Phase 2, on ajoute
-  un nœud `26.4-forge` et un `build.forge.gradle.kts` (ou un script central conditionnel).
-  Le **MultiLoader-Template** (Jaredlll08) sert de référence pour la structure
-  `common`/`fabric` et les scripts de build ; sa branche 26.4 utilise Java 25 et Loom
-  1.19.7. On n'utilise pas sa partie NeoForge.
-- **ForgeGradle 7** (`net.minecraftforge.gradle` `[7.0.29,8.0)`) pour le module Forge.
+  racine, un nœud `versions/26.4` et un `build.gradle.kts` central. En Phase 2, un
+  sous-projet `forge-26.4` séparé applique ForgeGradle 7 et compile les sources communes
+  avec l'overlay `src/forge`. Le **MultiLoader-Template** (Jaredlll08) sert de référence
+  pour la structure `common`/`fabric` et les scripts de build ; sa branche 26.4 utilise
+  Java 25 et Loom 1.19.7. On n'utilise pas sa partie NeoForge.
+- **ForgeGradle 7** (`net.minecraftforge.gradle` `7.0.42`) pour le sous-projet Forge.
   Forge 26.4 utilise MCPConfig avec un TSRG **identité** (les jars sont déjà en noms
-  Mojang), donc `mappings channel: 'official', version: '26.4'` fonctionne.
+  Mojang) ; le mavenizer choisit automatiquement `official-26.4`, sans configuration
+  `mappings` explicite.
 - **Mixin** est bundlé par Fabric et Forge ; un seul fichier de mixins commun peut être
   réutilisé, avec des classes conditionnelles par version.
 - Les jars 26.x sont livrés **non obfusqués** (noms Mojang) et Fabric n'expose plus
@@ -613,7 +614,7 @@ Le coût principal est l'échantillonnage de hauteurs. Objectifs :
 Alternative étudiée : **Architectury + Stonecutter**. Le template Architectury a bien
 Fabric/Forge, mais Architectury ajoute une dépendance et lag souvent sur les nouvelles
 versions. Comme nos hooks sont des mixins sur des classes vanilla, l'abstraction
-Architectury n'apporte rien ici. On garde une petite interface `Platform` maison.
+Architectury n'apporte rien ici. On garde des entrées de chargeur minces qui appellent le noyau commun.
 
 Alternative de secours : **une branche par version**. Plus simple à court terme, mais
 6 branches × 2 loaders à maintenir et à synchroniser. À n'utiliser que si
@@ -627,15 +628,18 @@ GroundRules/
 ├── stonecutter.gradle.kts
 ├── stonecutter.properties.toml  # versions, deps, compat ranges
 ├── build.gradle.kts             # central Fabric script (Phase 0)
-├── build.forge.gradle.kts       # Phase 2
+├── forge-26.4/build.gradle.kts  # sous-projet Forge (Phase 2)
 ├── src/main/java/...            # common
 ├── src/main/resources/
-│   ├── fabric.mod.json
-│   ├── META-INF/mods.toml       # Phase 2
 │   ├── groundrules.mixins.json
+│   ├── pack.mcmeta
 │   └── data/groundrules/tags/worldgen/structure/*.json
+├── src/fabric/java/...          # entrée Fabric
+├── src/fabric/resources/fabric.mod.json
+├── src/forge/java/...           # entrée Forge
+├── src/forge/resources/META-INF/mods.toml
 └── versions/
-    └── 26.4/                    # Phase 0; puis 26.1-fabric, 26.1-forge, ...
+    └── 26.4/                    # nœud Stonecutter Fabric; puis 26.1, ...
 ```
 
 Les sources versionnées restent dans `src/main/java` ; Stonecutter génère les variantes
@@ -730,13 +734,23 @@ Limites connues du MVP :
 
 Livrable : mod utilisable sur Fabric 26.4, avec documentation de config.
 
-### Phase 2 — Forge 26.4 (1 semaine)
+### Phase 2 — Forge 26.4 — ✅ implémenté le 2026-12-13
 
-- module Forge + `build.forge.gradle.kts` (ForgeGradle 7) ;
+- sous-projet `forge-26.4` + `forge-26.4/build.gradle.kts` (ForgeGradle 7) ;
 - mêmes mixins, mêmes règles, mêmes commandes ;
 - valider ForgeGradle 7 + Stonecutter + Java 25 ;
 - test serveur headless Forge 26.4 ;
 - 1 jar Forge 26.4.
+
+Résultat : sous-projet `forge-26.4` (ForgeGradle 7.0.42, Forge 67.0.4, Gradle 9.9.4,
+Java 25), entrée `@Mod` et événements Forge, `META-INF/mods.toml`, manifeste
+`MixinConfigs`, `pack.mcmeta`, ressources communes et overlay `src/forge`. Le serveur
+Forge 26.4 réel démarre avec le jar, charge 52 structures / 17 règles / 3 contextes et
+`/locate` ainsi que `/groundrules status` fonctionnent. Les tests JUnit communs passent
+aussi via `:forge-26.4:test`.
+
+Note : `compatibilityLevel` des mixins est `JAVA_21`, car le Mixin 0.8.7 embarqué par
+Forge 26.4 ne reconnaît pas encore `JAVA_25`.
 
 Livrable : parité Fabric/Forge sur 26.4.
 
