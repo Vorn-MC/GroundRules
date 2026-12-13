@@ -243,17 +243,17 @@ public final class GroundRules {
         if (!rule.enabled() || !rule.flatness().enabled()) {
             return true;
         }
-        if (isFallbackInvalid(info, context, generationContext.chunkPos())) {
-            COUNTERS.flatnessRejects.increment();
-            return false;
-        }
-
         int centerX = generationContext.chunkPos().getMiddleBlockX();
         int centerZ = generationContext.chunkPos().getMiddleBlockZ();
         HeightMetrics metrics = HeightMetrics.sample(context, centerX, centerZ, rule.flatness(), rule.flatness().sampleStep());
         boolean passes = metrics.passes(rule.flatness());
         if (!passes) {
             COUNTERS.flatnessRejects.increment();
+            return false;
+        }
+        if (isFallbackInvalid(info, context, generationContext.chunkPos())) {
+            COUNTERS.flatnessRejects.increment();
+            return false;
         }
         if (DEBUG.get()) {
             LOGGER.info("Ground Rules flatness {} at {}: relief={}, slope={}, water={}, lava={}",
@@ -265,8 +265,7 @@ public final class GroundRules {
 
     private static boolean isFallbackInvalid(StructureInfo info, PlacementContext context, ChunkPos chunkPos) {
         for (SetInfo set : context.setInfos()) {
-            boolean contains = set.structures().stream().anyMatch(candidate -> candidate.structure() == info.structure());
-            if (!contains) {
+            if (!set.structureRules().containsKey(info)) {
                 continue;
             }
             StructurePlacement placement = set.holder().value().placement();
