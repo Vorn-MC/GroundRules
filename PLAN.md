@@ -2,7 +2,8 @@
 
 > Statut : proposition, aucun code écrit.
 > Date : 2026-12-13.
-> Cible : Minecraft Java **26.x**, Fabric + NeoForge + Forge.
+> Cible : Minecraft Java **26.x**, **Fabric d'abord**, puis **Forge**. NeoForge est retiré
+> du périmètre (décision du mainteneur).
 > Nom de travail : **Ground Rules** (ex-`BetterStructsPlacement`) — « les règles du
 > terrain » pour le placement des structures.
 
@@ -12,10 +13,16 @@ Mieux contrôler le placement des structures générées, sans remplacer le syst
 worldgen de Minecraft :
 
 1. **Distance minimale** entre structures, y compris entre structures de *sets* différents.
-2. **Terrains plats** pour les structures de surface (pas de village à flanc de falaise).
-3. **Pas de taille dans les montagnes** : refuser les sites trop pentus, ou désactiver
-   l'adaptation de terrain (`beard`) qui creuse la montagne.
-4. Le tout **configurable**, compatible avec les structures vanilla, les datapacks et les
+2. **Terrains plats** pour les structures de surface (pas de village à flanc de falaise) :
+   on **relocalise** le candidat vers un chunk plat de la même cellule de placement ; si
+   aucun chunk plat n'existe, la structure n'est pas générée.
+3. **Pas de taille dans les montagnes** : la relocalisation évite les sites trop pentus ;
+   en dernier recours, refus, ou désactivation de l'adaptation de terrain (`beard`) qui
+   creuse la montagne.
+4. **Transparence de la relocalisation** : les autres mods et `/locate` ne voient que la
+   position finale ; lorsqu'une relocalisation a lieu, la coordonnée vanilla d'origine
+   n'est jamais exposée (dans les limites documentées en 5.5).
+5. Le tout **configurable**, compatible avec les structures vanilla, les datapacks et les
    mods de worldgen, et **sans casser** les structures indispensables (strongholds, etc.).
 
 Le mod est **serveur d'abord** : aucune fonctionnalité client n'est nécessaire pour le MVP.
@@ -47,16 +54,15 @@ différente) et seront traitées dans un second temps.
 |---|---|---|---|---|---|---|
 | Fabric Loader | 0.20.1 | 0.20.1 | 0.20.1 | 0.20.1 | 0.20.1 | 0.20.1 |
 | Fabric API | 0.145.1+26.1 | 0.145.4+26.1.1 | 0.155.4+26.1.2 | 0.161.1+26.2 | 0.169.0+26.3 | 0.169.3+26.4 |
-| NeoForge | 26.1.0.19-beta | 26.1.1.15-beta | 26.1.2.130 | 26.2.0.95 | 26.3.0.119 | 26.4.0.25-beta |
 | Forge | 62.0.9 | 63.0.2 | 64.1.6 | 65.1.8 | 66.1.11 | 67.0.4 |
 | Java | 25 | 25 | 25 | 25 | 25 | 25 |
 
 Notes :
 - **Java 25 obligatoire** : les jars 26.x sont compilés en class file 69 (Java 25).
-- NeoForge 26.1, 26.1.1 et 26.4 ne sont disponibles qu'en **beta**. On peut livrer des
-  builds « beta support » mais il faut le dire clairement dans les métadonnées.
+- **NeoForge retiré** : le mainteneur a décidé de ne garder que Fabric et Forge. Les
+  builds NeoForge ne sont plus produits.
 - Forge 26.x existe bien (ForgeGradle 7 / ForgeDev), donc le support Forge n'est pas un
-  problème de disponibilité, seulement d'outillage.
+  problème de disponibilité, seulement d'outillage. On le traite **après Fabric**.
 
 ## 3. Pourquoi un mod et pas seulement un datapack
 
@@ -73,7 +79,7 @@ Mais un datapack **ne peut pas** :
 
 Le mod est donc nécessaire pour les points 2 et 3. Il **compose** avec les datapacks :
 il n'enlève jamais une structure que le datapack a déjà refusée, il ne fait qu'ajouter des
-refus.
+refus ou des relocalisations.
 
 ## 4. Fonctionnalités
 
@@ -81,14 +87,22 @@ refus.
 
 Deux niveaux :
 
-- **Filtre précoce, en chunks** : avant qu'un structure set ne choisisse son chunk, on
-  regarde si un autre set a un chunk *potentiel* dans un rayon donné. C'est le même
-  mécanisme que `exclusion_zone` vanilla, mais appliqué globalement et avec une priorité
-  déterministe pour éviter que deux structures se rejettent mutuellement.
+- **Filtre précoce, en chunks** : après relocalisation, avant qu'un structure set ne
+  choisisse son chunk final, on regarde si un autre set a un chunk *potentiel* dans un
+  rayon donné. C'est le même mécanisme que `exclusion_zone` vanilla, mais appliqué
+  globalement et avec une priorité déterministe pour éviter que deux structures se
+  rejettent mutuellement.
 - **Vérification tardive, en blocs** (optionnelle) : au moment où la structure va
   réellement poser ses blocs, on compare sa bounding box aux structures déjà placées et
   on annule si l'écart est inférieur au seuil. Ce contrôle est exact mais plus coûteux ;
   il sert de filet de sécurité.
+
+La relocalisation ne remplace pas ce filtre : elle choisit un site plat, puis la distance
+est évaluée sur le chunk relocalisé. Un conflit de distance reste un refus (avec priorité).
+
+Par défaut, le gap de 4 chunks s'applique aux structures **de surface et aquatiques** ;
+les structures souterraines, du Nether et de l'End sont exemptées de distance (elles
+restent configurables). C'est la lecture de la réponse « gap entre structures de surface ».
 
 ### 4.2 Terrains plats
 
@@ -98,7 +112,11 @@ Pour les structures classées « surface » :
   configurables) ;
 - calcul de deux métriques : **relief** (`max - min`) et **pente maximale** entre
   échantillons adjacents ;
-- refus si l'une des deux dépasse le seuil.
+- **relocalisation** vers un autre chunk de la même cellule de placement si l'une des deux
+  dépasse le seuil ; si aucun candidat ne passe, la structure n'est pas générée.
+
+La recherche de relocalisation est déterministe et bornée (voir 5.5) : elle ne dépend ni
+de l'ordre de génération des chunks ni d'un aléa.
 
 L'échantillonnage précoce utilise les hauteurs **prédites** par le bruit
 (`ChunkGenerator#getFirstOccupiedHeight` avec `WORLD_SURFACE_WG`), ce qui est déterministe
@@ -109,15 +127,16 @@ le terrain **réel** (`WorldGenLevel#getHeight`).
 
 Trois leviers, du plus simple au plus agressif :
 
-1. **Refus des sites pentus** (par défaut) : si le relief ou la pente dépasse le seuil, la
-   structure n'est pas placée. C'est le comportement recommandé : on ne touche pas à
-   l'adaptation de terrain vanilla, on évite simplement les mauvais sites.
+1. **Relocalisation vers un site plat** (par défaut) : si le relief ou la pente dépasse
+   le seuil, on cherche un autre chunk plat dans la même cellule de placement. Si aucun
+   candidat ne passe, la structure n'est pas placée. On ne touche pas à l'adaptation de
+   terrain vanilla : on évite simplement les mauvais sites.
 2. **Adaptation de terrain forcée à `NONE`** (option) : la structure ne creuse plus et ne
    remblaie plus. Elle peut alors flotter ou être enterrée ; à réserver aux structures
    dont on maîtrise le dessin.
 3. **Refus des structures dont l'adaptation est `BEARD_THIN` / `BEARD_BOX` sur un site
-   trop pentu** : c'est déjà couvert par le point 1, mais peut être rendu explicite par
-   une règle `reject_beard_on_slope`.
+   trop pentu** : filet de sécurité après relocalisation, activable par la règle
+   `reject_beard_on_slope`.
 
 ### 4.4 Classification des structures
 
@@ -155,7 +174,37 @@ Toutes côté serveur, permission niveau 2 (niveau 3 pour `reload`) :
 
 Alias court : `/gr` (par exemple `/gr why`, `/gr audit`). `/groundrules why` est l'outil de
 réglage principal : il doit afficher les candidats, les conflits de distance, la priorité,
-les métriques de relief/pente et la raison du refus.
+les métriques de relief/pente et la raison du refus. Il n'affiche **pas** la coordonnée
+vanilla d'origine : seulement le candidat final et, si utile, la distance parcourue.
+
+### 4.6 Relocalisation et transparence
+
+- La recherche se fait **dans la même cellule de placement** (`spacing` / `separation`) :
+  on ne vole pas la place d'un autre set et on conserve la distribution globale.
+- Ordre **déterministe** : candidat vanilla d'abord, puis par distance croissante, puis
+  `x`, puis `z`. Aucun aléa, aucune dépendance à l'ordre de génération.
+- Un candidat n'est accepté que si le **biome** est valide pour au moins une structure du
+  set et si la **platitude** passe les seuils.
+- Si aucun candidat ne passe : la structure est ignorée. Pour ne jamais exposer la
+  coordonnée vanilla, l'API retourne un candidat non-original déterministe qui sera
+  rejeté à la génération ; `/locate` ne trouvera donc rien à cet endroit.
+- **Cas impossibles** : si `spacing - separation <= 1` (aucun autre chunk dans la
+  cellule), la relocalisation ne peut pas s'appliquer ; on retourne le candidat vanilla
+  avec `valid=true` et on journalise un avertissement. Les placements exemptés
+  (stronghold, placement custom) ne passent pas par le mixin et gardent le comportement
+  vanilla.
+
+**Ce qui est garanti** : `/locate`, `StructureManager#startsForStructure`,
+`RandomSpreadStructurePlacement#getPotentialStructureChunk`, `isStructureChunk` et les
+mods qui passent par l'API de placement ne voient que la position finale. Lorsqu'une
+structure est effectivement relocalisée, le chunk vanilla d'origine ne reçoit aucun
+`StructureStart`.
+
+**Ce qui ne peut pas être garanti** : un mod qui réimplémente le calcul vanilla
+(`seed`, `spacing`, `separation`, `salt`) peut retrouver la coordonnée d'origine. Ces
+valeurs sont publiques dans le structure set ; les cacher exigerait de changer les
+données du set et casserait la compatibilité. On ne les journalise jamais et on ne les
+expose pas via les commandes.
 
 ## 5. Architecture technique
 
@@ -165,23 +214,24 @@ les métriques de relief/pente et la raison du refus.
 ┌──────────────────────────────────────────────────────────────┐
 │                       common (Java pur)                      │
 │  règles, résolution de config, métriques, tags, commandes,   │
-│  index des registries, cache de hauteurs, adaptateurs        │
+│  index des registries, cache de hauteurs, relocalisation     │
 └──────────────────────────────┬───────────────────────────────┘
                                │
-        ┌──────────────────────┼──────────────────────┐
-        │                      │                      │
-   fabric module          neoforge module        forge module
-   Loom + mixins          MDG + mixins           FG7 + mixins
-        │                      │                      │
-        └──────────────────────┴──────────────────────┘
+              ┌────────────────┴────────────────┐
+              │                                 │
+        fabric module                      forge module
+        Loom + mixins                      FG7 + mixins
+              │                                 │
+              └────────────────┬────────────────┘
                                │
-                    ┌──────────┴───────────┐
-                    │  mixins (par version)│
-                    │  isStructureChunk    │
-                    │  findValidGeneration │
-                    │  placeInChunk        │
-                    │  terrainAdaptation   │
-                    └──────────────────────┘
+                    ┌──────────┴────────────┐
+                    │  mixins (par version) │
+                    │  getPotentialChunk    │
+                    │  isStructureChunk     │
+                    │  findValidGeneration  │
+                    │  placeInChunk         │
+                    │  terrainAdaptation    │
+                    └───────────────────────┘
 ```
 
 Le module `common` n'importe **aucune** classe de chargeur. Chaque module de chargeur
@@ -190,9 +240,10 @@ fournit :
 - le point d'entrée (`ModInitializer`, `@Mod`) ;
 - le chemin de config ;
 - l'enregistrement des commandes ;
-- le hook de cycle de vie serveur pour construire l'index des registries ;
+- le hook de cycle de vie serveur pour construire l'index des registries et le contexte de
+  relocalisation ;
 - la déclaration du fichier de mixins : `"mixins"` dans `fabric.mod.json`, attribut
-  `MixinConfigs` du manifest pour Forge/NeoForge (à vérifier sur 26.4).
+  `MixinConfigs` du manifest pour Forge.
 
 ### 5.2 Points d'injection (mixins)
 
@@ -200,6 +251,7 @@ Les signatures utiles ont été vérifiées dans les jars serveur 26.1 → 26.4.
 
 | Point d'injection | 26.1 / 26.2 | 26.3 / 26.4 |
 |---|---|---|
+| **Relocalisation** | `RandomSpreadStructurePlacement#getPotentialStructureChunk(JII)` | idem |
 | Placement | `StructurePlacement` est une **classe abstraite** ; `isStructureChunk(ChunkGeneratorStructureState,int,int)` | `StructurePlacement` est une **interface** ; l'implémentation est dans `AbstractSpreadingStructurePlacement#isStructureChunk` |
 | Platitude | `Structure#findValidGenerationPoint(GenerationContext)` | idem |
 | Adaptation | `Structure#terrainAdaptation()` | idem |
@@ -212,11 +264,19 @@ Conséquences :
 - **Ne pas** cibler `StructureSet#tryGenerateStartInChunk` : il n'existe qu'en 26.4.
 - **Ne pas** cibler `StructureManager#startsForStructure` avec une seule signature : elle
   change en 26.3. Passer par un adaptateur versionné.
-- `Structure#findValidGenerationPoint` et `StructureStart#placeInChunk` sont stables sur
-  toute la plage 26.x : ce sont les deux hooks centraux.
+- `RandomSpreadStructurePlacement#getPotentialStructureChunk`,
+  `Structure#findValidGenerationPoint` et `StructureStart#placeInChunk` sont stables sur
+  toute la plage 26.x : ce sont les hooks centraux.
+- `getPotentialStructureChunk` est le hook de **relocalisation**. `isPlacementChunk`
+  compare le chunk courant à sa valeur de retour, et `/locate` l'appelle directement via
+  `ChunkGenerator#getNearestGeneratedStructure`. Remplacer son retour suffit donc pour
+  que le chunk relocalisé soit le seul candidat visible par l'API de placement.
+- On cible `RandomSpreadStructurePlacement`, pas `StructurePlacement` ni
+  `AbstractSpreadingStructurePlacement` : la méthode est définie au même endroit dans
+  toutes les versions 26.x.
 - `StructurePlacement#isStructureChunk` a le même nom et la même signature partout, mais
   son **propriétaire** change. On utilise deux classes de mixin sélectionnées par
-  Stonecutter :
+  Stonecutter pour le filtre de distance :
   - `//? if <26.3` → `@Mixin(StructurePlacement.class)`
   - `//? if >=26.3` → `@Mixin(AbstractSpreadingStructurePlacement.class)`
 
@@ -255,6 +315,8 @@ record StructureRule(
     DistanceRule distance,        // minGapChunks, minGapBlocks, checkVertical
     FlatnessRule flatness,        // enabled, heightmap, sampleStep, footprintRadius,
                                   // maxRelief, maxSlope, allowWater, allowLava
+    RelocationRule relocation,    // enabled, maxRadiusChunks, maxCandidates,
+                                  // coarseStep, refineStep, requireBiome
     AdaptationPolicy adaptation   // VANILLA, REJECT_STEEP, FORCE_NONE
 ) {}
 ```
@@ -290,10 +352,101 @@ Presets :
 - `balanced` : valeurs ci-dessus ;
 - `strict` : `minGapChunks=6`, `maxRelief=2`, `maxSlope=0.5`.
 
-### 5.5 Priorité et déterminisme
+Paramètres de relocalisation (`balanced`) :
 
-Le filtre précoce compare deux sets A et B. Pour éviter que A rejette B **et** que B rejette
-A, on applique une règle de priorité :
+| Paramètre | Valeur |
+|---|---|
+| `enabled` | true pour `#groundrules:surface` et `#groundrules:aquatic` |
+| `maxRadiusChunks` | 4 chunks autour du candidat vanilla |
+| `maxCandidates` | 32 candidats par cellule |
+| `coarseStep` | 8 blocs (premier passage) |
+| `refineStep` | 4 blocs (second passage) |
+| `requireBiome` | true |
+
+### 5.5 Relocalisation
+
+Hook principal : `RandomSpreadStructurePlacement#getPotentialStructureChunk(long, int, int)`.
+On injecte au `RETURN` et on remplace le `ChunkPos` retourné. Comme `isPlacementChunk`
+compare le chunk courant à cette valeur, le chunk relocalisé devient le **seul** chunk
+potentiel ; `/locate` (via `ChunkGenerator#getNearestGeneratedStructure`) et les autres
+mods qui appellent l'API voient la position finale.
+
+Contexte : à chaque `ServerLevel`, on construit un `PlacementContext` immuable :
+
+- `ChunkGenerator`, `RandomState`, `LevelHeightAccessor`, `Climate.Sampler` ;
+- les `StructureSet` dont le placement est concerné (pour vérifier les biomes) ;
+- un cache borné `cell -> RelocationResult(ChunkPos, valid)`, par placement. `valid`
+  indique si le candidat a passé les contrôles ; un candidat de repli est `valid=false`.
+
+Le contexte est construit au démarrage du serveur et reconstruit après un reload de
+datapacks. Les caches sont vidés à chaque reload de config ou de datapacks. Le
+`Climate.Sampler` est récupéré depuis le `StructureCheck` du niveau (accesseur mixin) ou
+créé via `RandomState#createClimateSampler` ; il sert uniquement à l'échantillonnage des
+biomes.
+
+Algorithme :
+
+1. Calculer le candidat vanilla `original` (valeur de retour de `super`).
+2. Si la règle de relocalisation est désactivée, retourner `original`.
+3. Calculer la cellule `(cellX, cellZ)` et les bornes
+   `[cellX*spacing, cellX*spacing + spacing - separation)`.
+4. Si le cache contient un résultat pour la cellule, le retourner.
+5. Parcourir les candidats dans un ordre déterministe : `original` d'abord, puis par
+   distance au carré croissante, puis `x`, puis `z`, dans la limite de
+   `maxRadiusChunks` (défaut 4) et `maxCandidates` (défaut 32).
+6. Pour chaque candidat :
+   - vérifier la fréquence (`applyAdditionalChunkRestrictions`) ;
+   - vérifier le biome (au moins une structure du set est valide) en échantillonnant au
+     centre du chunk à la hauteur de surface, et ±16 blocs pour couvrir les points de
+     génération en hauteur ;
+   - échantillonner les hauteurs prédites (`getFirstOccupiedHeight`, `WORLD_SURFACE_WG`
+     ou `OCEAN_FLOOR_WG`), d'abord en grille grossière (`coarseStep`), puis fine
+     (`refineStep`) si le premier passage est bon ;
+   - calculer relief/pente et appliquer les seuils de la règle.
+7. Premier candidat qui passe : le mettre en cache avec `valid=true` et le retourner.
+8. Aucun candidat :
+   - si la cellule contient au moins un autre chunk, retourner un candidat non-original
+     déterministe (le « moins mauvais ») avec `valid=false` ; la vérification de génération
+     le rejettera, donc aucune structure ne sera générée, mais la coordonnée vanilla n'est
+     jamais exposée ;
+   - si `spacing - separation <= 1` (aucune alternative), retourner `original` avec
+     `valid=true` (seul candidat possible) et journaliser un avertissement : la
+     relocalisation est impossible pour ce placement.
+
+Pour un set qui contient plusieurs structures (villages par biome, par exemple), on
+applique la règle de platitude **la plus stricte** du set ; la structure finale est
+choisie par le biome au moment de la génération. La règle de distance et la priorité
+utilisent la structure la plus prioritaire du set.
+
+Limites :
+
+- On ne relocalise que les `RandomSpreadStructurePlacement` (vanilla et la majorité des
+  mods). Les `ConcentricRingsStructurePlacement` (strongholds),
+  `DimensionOriginStructurePlacement` et les placements custom sont exemptés.
+- Le mixin `isStructureChunk` retourne `false` pour un `RelocationResult` invalide : un
+  candidat de repli ne compte pas comme structure potentielle pour la distance, et ne
+  réserve pas la place d'une structure qui ne sera pas générée.
+- La relocalisation ne remplace pas le filtre de distance : un candidat relocalisé peut
+  encore être refusé par la priorité (voir 5.6).
+- Le candidat vanilla est une fonction déterministe de la seed, du `spacing`, du
+  `separation` et du `salt`, qui sont publics. Un mod qui réimplémente le calcul vanilla
+  peut donc retrouver la coordonnée d'origine ; on ne peut pas l'en empêcher sans changer
+  les données du structure set. En revanche, tous les appels à l'API de placement,
+  `/locate` et `StructureManager` ne voient que la position relocalisée.
+- Performance : le calcul n'a lieu qu'une fois par cellule et par placement ; le cache
+  évite de refaire l'échantillonnage à chaque chunk. Un cache borné (LRU) limite la
+  mémoire.
+- Threading : `PlacementContext` immuable, cache concurrent, calcul déterministe ; deux
+  threads peuvent calculer la même cellule, le résultat est identique.
+- Si le candidat vanilla est **déjà plat et biome-valide**, il est conservé : il n'y a
+  pas de déplacement, donc la position exposée est la position finale (identique à la
+  vanilla). La garantie « jamais l'origine » porte sur les structures effectivement
+  déplacées.
+
+### 5.6 Priorité et déterminisme
+
+Après relocalisation, le filtre précoce compare deux sets A et B. Pour éviter que A rejette
+B **et** que B rejette A, on applique une règle de priorité :
 
 ```
 A yields to B si :
@@ -304,6 +457,11 @@ A yields to B si :
 Quand A `yields`, A se rejette et B reste. Quand A gagne, A ne se rejette pas ; c'est B
 qui se rejettera quand son tour viendra. Résultat : au plus un des deux est rejeté, et le
 résultat est indépendant de l'ordre de génération des chunks.
+
+Le filtre ne consulte que les sets de **priorité supérieure** (ou d'ID inférieur à
+priorité égale). La relation est donc acyclique : `hasStructureChunkInRange` appelle
+`isStructureChunk` sur ces sets, qui à leur tour ne consultent que des sets encore plus
+prioritaires. La récursion termine et aucun set ne rejette celui qui a priorité sur lui.
 
 Priorités par défaut indicatives :
 
@@ -321,7 +479,7 @@ Les IDs de structures et de sets sont résolus via des `IdentityHashMap` constru
 démarrage du serveur (et reconstruites après un reload de datapacks). Aucun aléa n'est
 introduit : la décision ne dépend que de la seed, des registries et de la config.
 
-### 5.6 Configuration
+### 5.7 Configuration
 
 Fichier : `<config>/groundrules/config.json`, plus des presets dans
 `<config>/groundrules/presets/`.
@@ -350,11 +508,27 @@ Exemple :
       "allowWater": false,
       "allowLava": false
     },
+    "relocation": {
+      "enabled": true,
+      "maxRadiusChunks": 4,
+      "maxCandidates": 32,
+      "coarseStep": 8,
+      "refineStep": 4,
+      "requireBiome": true
+    },
     "adaptation": "REJECT_STEEP"
   },
   "dimensions": {
-    "minecraft:the_nether": { "flatness": { "enabled": false } },
-    "minecraft:the_end": { "flatness": { "enabled": false } }
+    "minecraft:the_nether": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false }
+    },
+    "minecraft:the_end": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false }
+    }
   },
   "structures": {
     "#groundrules:surface": { "flatness": { "enabled": true } },
@@ -365,9 +539,12 @@ Exemple :
         "allowWater": true
       }
     },
-    "#groundrules:underground": { "flatness": { "enabled": false } },
+    "#groundrules:underground": {
+      "distance": { "minGapChunks": 0 },
+      "flatness": { "enabled": false },
+      "relocation": { "enabled": false }
+    },
     "#groundrules:exempt": { "enabled": false },
-    "minecraft:village_*": { "distance": { "minGapBlocks": 96 } },
     "minecraft:pillager_outpost": { "distance": { "minGapBlocks": 64 } },
     "minecraft:abandoned_camp_*": { "flatness": { "enabled": true } },
     "minecraft:swamp_hut": { "flatness": { "allowWater": true } },
@@ -380,28 +557,35 @@ La config est validée au chargement : valeurs bornées, IDs inconnus signalés 
 retour aux défauts si un fichier est illisible. Une config invalide ne doit **jamais**
 faire planter la génération.
 
-### 5.7 Cycle de vie et threading
+### 5.8 Cycle de vie et threading
 
 - La config est un snapshot immuable (`AtomicReference<RuleSet>`).
 - Les `IdentityHashMap` de registries sont construites au démarrage et remplacées après
   reload ; lecture seule ensuite.
-- Les caches de hauteurs sont `ConcurrentHashMap` bornés (LRU ou taille maximale).
+- Les `PlacementContext` (générateur, `RandomState`, biomes, cache de relocalisation) sont
+  construits par `ServerLevel` au démarrage, reconstruits après un reload de datapacks, et
+  détruits au déchargement du monde.
+- Les caches de hauteurs et de relocalisation sont `ConcurrentHashMap` bornés (LRU ou
+  taille maximale). Un reload de config vide les caches de relocalisation.
 - Aucun état mutable partagé sans synchronisation ; les mixins peuvent être appelés sur
   plusieurs threads de worldgen (C2ME, etc.).
 - Les compteurs de diagnostic sont des `LongAdder`.
 
-### 5.8 Performance
+### 5.9 Performance
 
 Le coût principal est l'échantillonnage de hauteurs. Objectifs :
 
-- ne tester la platitude que pour les structures `#groundrules:surface` ;
-- grille 5×5 par défaut (rayon 16, pas 4) ;
+- ne tester la platitude et la relocalisation que pour les structures concernées ;
+- grille grossière 5×5 (pas 8) puis grille fine 9×9 (pas 4) pour la relocalisation ;
 - cache par `(dimension, x, z, heightmap)` pour réutiliser les colonnes entre structures
   et entre chunks voisins ;
+- cache de relocalisation par `(placement, cellule)` : un calcul par cellule, pas par
+  chunk ;
 - filtre précoce en chunks avant tout échantillonnage ;
 - `lateValidation` désactivable ;
-- benchmark : génération d'une région 512×512 avec/sans mod, surcharge cible < 5 %.
-  Si dépassement, profiler avec Spark et réduire la grille ou activer le cache.
+- benchmark : génération d'une région 512×512 avec/sans mod, surcharge cible < 5 %, et
+  mesure séparée de `/locate` (le chemin le plus sollicité par la relocalisation).
+  Si dépassement, profiler avec Spark et réduire `maxCandidates` ou la grille.
 
 ## 6. Multi-version et multi-chargeur
 
@@ -412,27 +596,26 @@ Le coût principal est l'échantillonnage de hauteurs. Objectifs :
   `(version, loader)`.
 - **Template Stonecutter multiloader** comme base : sources communes à la racine,
   sous-projets `versions/<mc>-<loader>`, scripts `build.fabric.gradle.kts` et
-  `build.neoforge.gradle.kts`. Le **MultiLoader-Template** (Jaredlll08) sert de référence
-  pour la structure `common`/`fabric`/`neoforge` et les scripts de build ; il a des
-  branches pour 26.1 → 26.4, et sa version 26.4 utilise Java 25, Loom 1.19.7 et
-  ModDevGradle 2.0.150.
+  `build.forge.gradle.kts`. Le **MultiLoader-Template** (Jaredlll08) sert de référence
+  pour la structure `common`/`fabric` et les scripts de build ; sa branche 26.4 utilise
+  Java 25 et Loom 1.19.7. On n'utilise pas sa partie NeoForge.
 - **ForgeGradle 7** (`net.minecraftforge.gradle` `[7.0.29,8.0)`) pour le module Forge.
   Forge 26.4 utilise MCPConfig avec un TSRG **identité** (les jars sont déjà en noms
   Mojang), donc `mappings channel: 'official', version: '26.4'` fonctionne.
-- **Mixin** est bundlé par Fabric, NeoForge et Forge ; un seul fichier de mixins commun
-  peut être réutilisé, avec des classes conditionnelles par version.
+- **Mixin** est bundlé par Fabric et Forge ; un seul fichier de mixins commun peut être
+  réutilisé, avec des classes conditionnelles par version.
 - Les jars 26.x sont livrés **non obfusqués** (noms Mojang) et Fabric n'expose plus
   d'intermediary/Yarn pour 26.4 (`intermediary:0.0.0`, pas de build Yarn). Les mixins
-  peuvent donc utiliser les noms officiels sur les trois loaders, ce qui simplifie
+  peuvent donc utiliser les noms officiels sur les deux loaders, ce qui simplifie
   fortement le refmap et les adaptateurs.
 
 Alternative étudiée : **Architectury + Stonecutter**. Le template Architectury a bien
-Fabric/Forge/NeoForge, mais Architectury ajoute une dépendance et lag souvent sur les
-nouvelles versions. Comme nos hooks sont des mixins sur des classes vanilla, l'abstraction
+Fabric/Forge, mais Architectury ajoute une dépendance et lag souvent sur les nouvelles
+versions. Comme nos hooks sont des mixins sur des classes vanilla, l'abstraction
 Architectury n'apporte rien ici. On garde une petite interface `Platform` maison.
 
 Alternative de secours : **une branche par version**. Plus simple à court terme, mais
-6 branches × 3 loaders à maintenir et à synchroniser. À n'utiliser que si
+6 branches × 2 loaders à maintenir et à synchroniser. À n'utiliser que si
 Stonecutter + ForgeGradle 7 s'avère incompatible.
 
 ### 6.2 Arborescence cible
@@ -443,18 +626,15 @@ GroundRules/
 ├── stonecutter.gradle.kts
 ├── stonecutter.properties.toml  # versions, deps, compat ranges
 ├── build.fabric.gradle.kts
-├── build.neoforge.gradle.kts
 ├── build.forge.gradle.kts
 ├── src/main/java/...            # common
 ├── src/main/resources/
 │   ├── fabric.mod.json
-│   ├── META-INF/neoforge.mods.toml
 │   ├── META-INF/mods.toml
 │   ├── groundrules.mixins.json
 │   └── data/groundrules/tags/worldgen/structure/*.json
 └── versions/
     ├── 26.1-fabric/
-    ├── 26.1-neoforge/
     ├── 26.1-forge/
     ├── ...
     └── 26.4-forge/
@@ -470,6 +650,7 @@ Le code commun ne doit pas contenir de `if (version)`. On isole les ruptures dan
 
 | Sujet | 26.1 / 26.2 | 26.3 | 26.4 |
 |---|---|---|---|
+| Relocalisation | `RandomSpreadStructurePlacement#getPotentialStructureChunk` | idem | idem |
 | Mixin placement | `StructurePlacement` (classe) | `AbstractSpreadingStructurePlacement` | `AbstractSpreadingStructurePlacement` |
 | Starts voisins | `SectionPos` / `ChunkPos` | `int x, int z` | `int x, int z` |
 | `GenerationContext.registryAccess()` | `RegistryAccess` | `RegistryAccess` | `HolderGetter.Provider` |
@@ -490,59 +671,71 @@ strategy:
   fail-fast: false
   matrix:
     mc: [26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4]
-    loader: [fabric, neoforge, forge]
+    loader: [fabric, forge]
 ```
 
 - Java 25 (Temurin), Gradle 9.6, cache Gradle/NeoForm/Forge.
 - `./gradlew :versions:${{ matrix.mc }}-${{ matrix.loader }}:build`.
 - Tests unitaires sur le module common (une seule version suffit).
-- Test d'intégration sur 26.4 NeoForge : serveur headless, seed fixe, `/groundrules audit`,
+- Test d'intégration sur 26.4 Fabric : serveur headless, seed fixe, `/groundrules audit`,
   parsing des logs.
 - Publication sur GitHub Releases + Modrinth/CurseForge sur tag.
-- 18 artefacts nommés `groundrules-<modver>+<mc>-<loader>.jar`.
+- 12 artefacts nommés `groundrules-<modver>+<mc>-<loader>.jar`.
 
 La première exécution CI sera longue (décompilation NeoForm/Forge par version). Prévoir
-un cache agressif et éventuellement ne construire Forge que sur les versions où il est
-stable.
+un cache agressif. On construit **Fabric d'abord** ; la matrice Forge n'est activée
+qu'après validation du module Forge 26.4.
 
 ## 7. Phases de réalisation
 
-### Phase 0 — Spike (2–3 jours)
+### Phase 0 — Spike Fabric 26.4 (2–3 jours)
 
-But : prouver que la pile technique tient.
+But : prouver que la pile Fabric tient et que les hooks sont appelés.
 
-- squelette Stonecutter 26.4 avec Fabric + NeoForge + Forge ;
-- quatre mixins de log : `isStructureChunk`, `findValidGenerationPoint`,
-  `placeInChunk`, `terrainAdaptation` ;
-- un monde de test, vérifier que les trois chargeurs démarrent et que les hooks sont
-  appelés ;
-- vérifier ForgeGradle 7 + Stonecutter + Java 25.
+- squelette Stonecutter 26.4 avec Fabric uniquement ;
+- cinq mixins de log : `getPotentialStructureChunk` (relocalisation),
+  `isStructureChunk` (distance), `findValidGenerationPoint` (platitude),
+  `placeInChunk` (validation tardive), `terrainAdaptation` ;
+- un monde de test, vérifier que les hooks sont appelés et que la relocalisation
+  retourne bien un chunk différent sans casser `/locate` ;
+- vérifier Loom 1.19.7 + Stonecutter + Java 25.
 
-Livrable : dépôt qui compile et lance un serveur sur les 3 loaders en 26.4.
+Livrable : dépôt qui compile et lance un serveur Fabric 26.4.
 
-### Phase 1 — MVP 26.4 (1–2 semaines)
+### Phase 1 — MVP Fabric 26.4 (1–2 semaines)
 
 - moteur de règles + config JSON + presets ;
 - tags par défaut + heuristique ;
 - distance précoce en chunks + priorité ;
+- relocalisation déterministe (platitude + biome) avec cache par cellule ;
 - platitude précoce par hauteurs prédites ;
 - commandes `/groundrules status|reload|why|list|preset|debug` ;
 - tests unitaires ;
-- 3 jars 26.4.
+- 1 jar Fabric 26.4.
 
-Livrable : mod utilisable sur 26.4, avec documentation de config.
+Livrable : mod utilisable sur Fabric 26.4, avec documentation de config.
 
-### Phase 2 — Multi-version 26.1 → 26.4 (1–2 semaines)
+### Phase 2 — Forge 26.4 (1 semaine)
+
+- module Forge + `build.forge.gradle.kts` (ForgeGradle 7) ;
+- mêmes mixins, mêmes règles, mêmes commandes ;
+- valider ForgeGradle 7 + Stonecutter + Java 25 ;
+- test serveur headless Forge 26.4 ;
+- 1 jar Forge 26.4.
+
+Livrable : parité Fabric/Forge sur 26.4.
+
+### Phase 3 — Multi-version 26.1 → 26.4 (1–2 semaines)
 
 - ajout des versions 26.1, 26.1.1, 26.1.2, 26.2, 26.3 ;
 - adaptateurs de version + conditions Stonecutter ;
-- CI matrice 6 × 3 ;
+- CI matrice 6 × 2 (Fabric + Forge) ;
 - tests de fumée par version ;
-- 18 jars.
+- 12 jars.
 
-Livrable : support complet de la plage 26.x.
+Livrable : support complet de la plage 26.x sur Fabric et Forge.
 
-### Phase 3 — Durcissement (1 semaine)
+### Phase 4 — Durcissement (1 semaine)
 
 - validation tardive exacte (terrain réel + bounding box) ;
 - `/groundrules audit` et compteurs ;
@@ -552,12 +745,10 @@ Livrable : support complet de la plage 26.x.
 - localisation en_us / fr_fr ;
 - publication Modrinth/CurseForge.
 
-### Phase 4 — Optionnel (plus tard)
+### Phase 5 — Optionnel (plus tard)
 
-- **relocalisation** d'un candidat non plat vers un autre chunk de la même cellule de
-  placement (recherche de site), pour compenser la perte de densité ;
 - mode **fondation** : remplacer le `beard` par des blocs de soutien sous la structure ;
-- aperçu client (overlay des refus) ;
+- aperçu client (overlay des positions relocalisées) ;
 - support des versions < 26.1 (1.21.x), avec une couche de compatibilité dédiée.
 
 ## 8. Tests et critères d'acceptation
@@ -568,75 +759,112 @@ Livrable : support complet de la plage 26.x.
 - métriques de hauteur (relief, pente, eau) ;
 - logique de priorité : jamais de rejet mutuel, résultat indépendant de l'ordre ;
 - conversion distance chunks ↔ blocs, gap de bounding boxes ;
-- heuristique de classification.
+- heuristique de classification ;
+- **relocalisation** : ordre des candidats déterministe, résultat indépendant de l'ordre
+  des requêtes, cache par cellule, fallback non-original, cas `spacing - separation <= 1` ;
+- vérification de biome pour un set multi-biomes ;
+- absence de la coordonnée vanilla dans les logs et les sorties de commandes.
 
 ### Tests d'intégration
 
-- serveur headless 26.4 NeoForge, seed fixe, génération de 16×16 chunks ;
+- serveur headless 26.4 **Fabric**, seed fixe, génération de 16×16 chunks ;
 - `/groundrules audit` : 0 violation de distance et de platitude sur les structures acceptées ;
 - les villages de plaine génèrent toujours ; les strongholds génèrent toujours ;
-- `/locate village` renvoie une position qui existe réellement ;
+- `/locate village` renvoie une position qui existe réellement, et cette position est
+  celle retournée par `getPotentialStructureChunk` ;
+- seed choisie avec un candidat de village sur une pente : vérifier que la structure est
+  relocalisée vers un chunk plat, que `/locate` renvoie la nouvelle position et que le
+  chunk d'origine n'a **aucun** `StructureStart` ;
 - les chunks déjà générés ne sont pas modifiés (pas de rétrogénération).
 
 ### Tests de performance
 
 - région 512×512, avec/sans mod, surcharge < 5 % ;
-- si dépassement : profiler, réduire la grille, activer le cache, ou désactiver
-  `lateValidation`.
+- latence de `/locate` avec/sans cache de relocalisation ;
+- taux de hit du cache et nombre de candidats évalués par cellule ;
+- si dépassement : profiler, réduire `maxCandidates` ou la grille, activer le cache, ou
+  désactiver `lateValidation`.
 
 ### Tests de compatibilité
 
 - packs de structures : Terralith, Tectonic, YUNG's Better Structures, Repurposed
   Structures, Structory, Incendium, Nullscape, Better End/Nether ;
 - mods de perf : C2ME, Lithium, Krypton, FerriteCore ;
-- datapacks qui redéfinissent des structure sets.
+- datapacks qui redéfinissent des structure sets ;
+- placements custom : vérifier qu'ils sont exemptés proprement (pas de crash, pas de
+  relocalisation).
 
 ### Critères d'acceptation
 
-1. 18 artefacts compilent (6 versions × 3 loaders).
+1. 12 artefacts compilent (6 versions × 2 loaders).
 2. Chaque serveur démarre, `/groundrules status` répond.
 3. Sur une seed fixe, aucune paire de structures de surface n'est plus proche que le gap
    configuré dans le rayon audité.
 4. Toutes les structures de surface acceptées ont un relief et une pente réels sous les
    seuils (tolérance documentée).
 5. Les strongholds génèrent et l'End reste accessible.
-6. `/locate` ne renvoie pas de structures fantômes.
-7. Surcharge de génération < 5 %.
-8. Un reload de config change la génération des nouveaux chunks sans redémarrage.
-9. Aucun crash avec les mods de compatibilité testés.
-10. Les mondes existants ne sont pas modifiés.
+6. `/locate` ne renvoie pas de structures fantômes et renvoie les positions relocalisées.
+7. Pour les placements relocalisables, lorsqu'un déplacement a lieu,
+   `getPotentialStructureChunk` et `/locate` ne retournent jamais la coordonnée vanilla ;
+   le chunk d'origine n'a aucun `StructureStart`.
+8. Surcharge de génération < 5 % et latence `/locate` acceptable.
+9. Un reload de config change la génération des nouveaux chunks sans redémarrage.
+10. Aucun crash avec les mods de compatibilité testés.
+11. Les mondes existants ne sont pas modifiés.
 
 ## 9. Risques et mitigations
 
 | Risque | Probabilité | Impact | Mitigation |
 |---|---|---|---|
 | Ruptures d'API à 26.3 et 26.4 | certaine | moyen | Stonecutter + adaptateurs + CI par version |
-| Stonecutter + ForgeGradle 7 incompatible | moyenne | élevé | spike Phase 0 ; fallback build Forge séparé ou branche par version |
-| NeoForge beta sur 26.1/26.1.1/26.4 | certaine | faible | builds marqués beta, tests sur la dernière beta |
-| Perte de densité des structures | moyenne | moyen | presets, priorités, audit, relocalisation en Phase 4 |
-| Structures fantômes si validation tardive | moyenne | faible | validation précoce par défaut ; `/groundrules audit` ; retrait du start si possible |
-| Surcharge de génération | moyenne | moyen | filtre précoce, cache, grille 5×5, benchmark |
+| Stonecutter + ForgeGradle 7 incompatible | moyenne | élevé | Phase 2 dédiée ; fallback build Forge séparé ou branche par version |
+| Relocalisation coûteuse | moyenne | moyen | cache par cellule, recherche bornée, coarse-to-fine, benchmark `/locate` |
+| Biome invalide après relocalisation | moyenne | moyen | vérification du biome avant acceptation ; skip si aucun candidat |
+| Mods qui réimplémentent le calcul vanilla | élevée | faible | limite documentée ; impossible à empêcher sans changer les structure sets |
+| Cellule sans alternative (`spacing - separation <= 1`) | faible | moyen | avertissement + exemption ; documenter |
+| `/locate` ne trouve plus une structure | moyenne | faible | comportement voulu si aucun site plat ; tests dédiés ; audit |
+| Perte de densité des structures | moyenne | moyen | relocalisation, presets, priorités, audit |
+| Structures fantômes si validation tardive | moyenne | faible | validation précoce par défaut ; `/groundrules audit` ; `/locate` vérifie la présence réelle du start |
+| Surcharge de génération | moyenne | moyen | filtre précoce, cache de relocalisation, grille coarse-to-fine, benchmark |
 | Conflit avec d'autres mods de worldgen | moyenne | moyen | `@Inject` uniquement, pas d'`@Overwrite` ; tests de compat |
 | Structures moddées mal classées | élevée | faible | tags datapack + wildcards + heuristique + `/groundrules why` |
 | Strongholds/End cassés | faible | élevé | exemption par défaut + test dédié |
-| Déterminisme | faible | élevé | aucun aléa, grille fixe, snapshot immuable |
-| Mappings/refmap Mixin | faible | moyen | 26.x en noms Mojang ; tester Loom/FG7/MDG |
+| Déterminisme | faible | élevé | ordre de candidats fixe, aucun aléa, cache déterministe |
+| Mappings/refmap Mixin | faible | moyen | 26.x en noms Mojang ; tester Loom/FG7 |
 | Mondes existants | certaine | faible | documenter : seuls les nouveaux chunks sont affectés |
 
-## 10. Décisions à confirmer
+## 10. Décisions verrouillées
 
 1. **Périmètre** : 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 (releases uniquement,
-   snapshots/RC exclus). OK ?
-2. **Refus vs relocalisation** : MVP = refus des sites non plats ; relocalisation en
-   Phase 4. OK ?
-3. **Preset par défaut** : `balanced` (gap 4 chunks / 64 blocs, relief 3, pente 0,75).
-   OK ?
-4. **Exemptions** : stronghold, mineshaft, buried treasure exemptés par défaut. OK ?
-5. **Beta** : accepter des builds NeoForge beta pour 26.1, 26.1.1 et 26.4, clairement
-   étiquetés. OK ?
-6. **Identité du mod** : nom `Ground Rules`, ID `groundrules`, commande `/groundrules`
-   (alias `/gr`), package `dev.yoann.groundrules`, licence MIT. OK ?
-7. **Client** : pas d'aperçu client dans le MVP ; tout côté serveur. OK ?
+   snapshots/RC exclus). Les versions < 26.1 sont hors périmètre pour l'instant.
+2. **Relocalisation** : dans le MVP, dans la même cellule de placement. L'API de
+   placement, `/locate` et `StructureManager` ne voient que la position finale. Limite
+   documentée : un mod qui réimplémente le calcul vanilla peut retrouver l'origine.
+3. **Platitudes** : preset `balanced` (relief 3, pente 0,75, footprint 16/32, pas 4).
+4. **Distance** : 4 chunks / 64 blocs pour les structures de surface et aquatiques ;
+   structures souterraines, Nether et End exemptées par défaut ; exemptions stronghold,
+   mineshaft, mineshaft_mesa, buried treasure ; outpost à 64 blocs minimum d'un village
+   (couvert par le gap global).
+5. **Chargeurs** : **Fabric d'abord** (Phases 0–1), **Forge ensuite** (Phase 2), puis
+   multi-version (Phase 3). **NeoForge retiré**.
+6. **Identité** : nom `Ground Rules`, ID `groundrules`, commande `/groundrules`
+   (alias `/gr`), package `dev.vornmc.groundrules`, licence MIT.
+7. **Client** : pas d'aperçu client dans le MVP ; tout côté serveur.
+
+### 10.1 Questions restantes
+
+1. Si aucun chunk plat n'existe dans la cellule : on ignore la structure, et l'API
+   retourne un candidat non-original qui sera rejeté à la génération. C'est la seule
+   façon de ne jamais exposer l'origine. OK ?
+2. La relocalisation ne traite que la **platitude + le biome** ; les conflits de distance
+   restent des refus avec priorité. OK, ou tu veux aussi relocaliser pour la distance ?
+3. Rayon de recherche par défaut : 4 chunks / 32 candidats. OK ?
+4. La limite « un mod qui réimplémente le calcul vanilla peut retrouver l'origine » est
+   acceptable ? On ne peut pas l'empêcher sans modifier les structure sets.
+5. Ordre de sortie : Fabric 26.4, puis Forge 26.4, puis les cinq autres versions. OK ?
+6. Si le candidat vanilla est déjà plat et valide, on le garde (aucun déplacement). OK ?
+   C'est le seul cas où la position exposée coïncide avec la vanilla ; ce n'est pas une
+   fuite, c'est la position finale.
 
 ## 11. Annexes
 
@@ -673,7 +901,11 @@ config (`tagOrder`).
 ### C. Signatures vérifiées (26.1 → 26.4)
 
 ```
-StructurePlacement (interface)
+RandomSpreadStructurePlacement
+  ChunkPos getPotentialStructureChunk(long seed, int chunkX, int chunkZ)
+  boolean isPlacementChunk(ChunkGeneratorStructureState, int, int)
+
+StructurePlacement (classe abstraite en 26.1/26.2, interface en 26.3/26.4)
   boolean isStructureChunk(ChunkGeneratorStructureState, int, int)
 
 AbstractSpreadingStructurePlacement
@@ -681,6 +913,7 @@ AbstractSpreadingStructurePlacement
   boolean applyInteractionsWithOtherStructures(ChunkGeneratorStructureState, int, int)
 
 Structure
+  HolderSet<Biome> biomes()
   TerrainAdjustment terrainAdaptation()
   Optional<GenerationStub> findValidGenerationPoint(GenerationContext)
 
@@ -688,25 +921,58 @@ StructureStart
   void placeInChunk(WorldGenLevel, StructureManager, ChunkGenerator,
                     RandomSource, BoundingBox, ChunkPos)
 
+StructureSet
+  StructurePlacement placement()
+  List<StructureSelectionEntry> structures()
+  StructureStart tryGenerateStartInChunk(ChunkGenerator, HolderGetter.Provider,
+      ChunkGeneratorStructureState, ChunkPos, LevelHeightAccessor,
+      StructureTemplateManager, ResourceKey, Climate.Sampler)          // 26.4
+
 StructureManager
+  StructureCheckResult checkStructurePresence(ChunkPos, Structure,
+      StructurePlacement, boolean)
   List<StructureStart> startsForStructure(int, int, Structure)          // 26.3+
   List<StructureStart> startsForStructure(SectionPos, Structure)        // 26.1/26.2
+
+StructureCheck
+  StructureCheckResult checkStart(ChunkPos, Structure, StructurePlacement, boolean)
 
 ChunkGeneratorStructureState
   boolean hasStructureChunkInRange(Holder<Structure>, int, int, int)
   List<StructureSet> possibleStructureSets()
+  RandomState randomState()
+  long getLevelSeed()
 
 ChunkGenerator
   int getFirstOccupiedHeight(int, int, Heightmap.Types,
                              LevelHeightAccessor, RandomState)
+  Pair<BlockPos, Holder<Structure>> getNearestGeneratedStructure(
+      Set<Holder<Structure>>, LevelReader, StructureManager, int, int, int,
+      boolean, long, RandomSpreadStructurePlacement)
 ```
+
+Chaîne d'appel utile (26.4) :
+
+```
+/locate
+  -> ChunkGenerator#getNearestGeneratedStructure
+     -> RandomSpreadStructurePlacement#getPotentialStructureChunk   (relocalisé)
+     -> StructureManager#checkStructurePresence
+        -> StructureCheck#checkStart
+           -> Structure#findValidGenerationPoint                    (platitude)
+```
+
+`StructureCheck#checkStart` applique `applyAdditionalChunkRestrictions` puis
+`findValidGenerationPoint` sur le chunk reçu ; il ne recalcule pas le chunk potentiel.
+C'est `getPotentialStructureChunk` qui fait foi pour `/locate` et pour `isPlacementChunk`.
 
 ### D. Références techniques
 
 - Stonecutter : https://stonecutter.kikugie.dev/
 - MultiLoader-Template : https://github.com/Jaredlll08/MultiLoader-Template
-- NeoForge ModDevGradle : https://github.com/neoforged/ModDevGradle
 - ForgeGradle 7 / MDKExamples : https://github.com/MinecraftForge/MDKExamples
 - Fabric Loom : https://fabricmc.net/develop/
 - Structure sets vanilla : `data/minecraft/worldgen/structure_set/*.json`
 - `exclusion_zone` vanilla : `AbstractSpreadingStructurePlacement.ExclusionZone`
+- `RandomSpreadStructurePlacement#getPotentialStructureChunk` : point d'entrée de la
+  relocalisation ; `isPlacementChunk` et `/locate` l'utilisent.
