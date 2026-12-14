@@ -1,0 +1,34 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fabric:
+    uses: Vorn-MC/.github/.github/workflows/reusable-build-stonecutter.yml@main
+    with:
+      java-version: "25"
+      versions: '["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]'
+      task: buildAndCollect
+      artifact-name: groundrules-fabric
+      artifact-path: "build/libs/**/*.jar"
+
+  forge:
+    uses: Vorn-MC/.github/.github/workflows/reusable-build-multiloader.yml@main
+    with:
+      java-version: "25"
+      tasks: '[":forge-26.1:buildAndCollect", ":forge-26.1.1:buildAndCollect", ":forge-26.1.2:buildAndCollect", ":forge-26.2:buildAndCollect", ":forge-26.3:buildAndCollect", ":forge-26.4:buildAndCollect"]'
+      artifact-name: groundrules-forge
+      artifact-path: "build/libs/**/*.jar"
+
+  lint:
+    uses: Vorn-MC/.github/.github/workflows/reusable-metadata-lint.yml@main
+    with:
+      mod-id: groundrules
+      package-root: src/main/kotlin/dev/vornmc/groundrules

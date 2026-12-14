@@ -4,7 +4,7 @@ plugins {
     id("net.minecraftforge.gradle") version "7.0.42"
 }
 
-group = "dev.vornmc.groundrules"
+group = "dev.vornmc"
 version = "0.1.0+26.3-forge"
 base.archivesName.set("groundrules")
 
